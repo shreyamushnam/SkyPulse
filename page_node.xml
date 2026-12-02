@@ -1,0 +1,73 @@
+Node xml:
+<Desktop
+    nodeId="WQLkyLRf1"
+    position="absolute"
+    width="1200px"
+    height="fit-content"
+    top="0px"
+    left="0px"
+    <!-- background color string or project color style path (if starts with /) -->
+    backgroundColor="/Sky Pulse/Eggshell"
+    overflow="visible"
+    layout="stack"
+    stackDirection="vertical"
+    stackDistribution="start"
+    stackAlignment="center"
+>
+  <SkyPulseWebsite
+      nodeId="x5jR49XzD"
+      width="100%"
+      height="fit-content"
+      <!-- the component id this instance uses -->
+      componentId="t6o2fEe"
+      heroTitle="See the world from a"
+      heroAccent="different angle."
+      heroBody="Premium drone photography, cinematic videography and aerial experiences."
+      eggshell="rgb(237, 238, 232)"
+      cerulean="rgb(59, 78, 155)"
+      powder="rgb(180, 207, 228)"
+      lime="rgb(208, 215, 116)"
+      olympic="rgb(98, 153, 209)"
+      denim="rgb(20, 34, 61)"
+      headingFont="{"fontWeight":600,"fontStyle":"normal","fontFamily":"\"Inter\", \"Inter Placeholder\", sans-serif","fontSize":"52px","lineHeight":"1.04em","letterSpacing":"-0.04em"}"
+      bodyFont="{"fontWeight":400,"fontStyle":"normal","fontFamily":"\"Inter\", \"Inter Placeholder\", sans-serif","fontSize":"15px","lineHeight":"1.45em","letterSpacing":"0em"}"
+      services="[{"id":"oe6XjiePf","title":"Drone Shoot","description":"Aerial photography & videography","icon":"camera"},{"id":"lOIfnrRDQ","title":"Drone Show","description":"Stunning aerial light shows","icon":"sparkles"},{"id":"gpsznRImI","title":"LED Ads","description":"Dynamic aerial advertising","icon":"screen"}]"
+      plans="[{"id":"lUqgXbT1z","title":"Standard Drone Shoot","price":"₹10,000","caption":"Minimum 3 hours","features":"Professional drone shoot\nUp to 3 hours of coverage\nHigh-resolution deliverables","button":"Book Now"},{"id":"nqg5LBWXG","title":"Full Day Drone Rental","price":"₹30,000","caption":"Full-day rental package","features":"Full-day drone rental service\nProfessional drone coverage\nHigh-quality footage and deliverables","button":"Book Now"},{"id":"EpnFif_yJ","title":"Drone Show & LED Ads","price":"Custom Quote","caption":"Made for your vision","features":"Tailored to your event\nSpectacular aerial displays\nBrand-focused visuals","button":"Enquire Now"}]"
+      work="[{"id":"ThLH_Lm5v","title":"Coastal perspectives","category":"Landscape · Aerial photography"},{"id":"DwNuL0Ugk","title":"Architecture, elevated","category":"Real estate · Cinematic film"},{"id":"bJ1Y5xMeI","title":"Light up the night","category":"Events · Drone displays"},{"id":"HZ3shzbjX","title":"A greener horizon","category":"Infrastructure · Aerial views"}]"
+      testimonials="[{"id":"afmymY4pB","quote":"SkyPulse made our wedding day truly unforgettable. The aerial shots were breathtaking!","name":"Ananya Sharma","role":"Wedding Client"},{"id":"BC6GLOGyK","quote":"Professional, creative and super reliable. Highly recommend!","name":"Rohan Mehta","role":"Brand Partner"}]"
+      contactEmail=""
+      contactPhone=""
+   />
+</Desktop>
+<!-- This is a non-primary variant. To see children inside, call getNodeXml again on this nodeId. -->
+<Phone
+    nodeId="YqiBsUy2N"
+    position="absolute"
+    width="390px"
+    height="fit-content"
+    top="0px"
+    left="2250px"
+    <!-- background color string or project color style path (if starts with /) -->
+    backgroundColor="/Sky Pulse/Eggshell"
+    overflow="visible"
+    layout="stack"
+    stackDirection="vertical"
+    stackDistribution="start"
+    stackAlignment="center"
+ />
+<!-- This is a non-primary variant. To see children inside, call getNodeXml again on this nodeId. -->
+<Tablet
+    nodeId="ET412M8vX"
+    position="absolute"
+    width="810px"
+    height="fit-content"
+    top="0px"
+    left="1320px"
+    <!-- background color string or project color style path (if starts with /) -->
+    backgroundColor="/Sky Pulse/Eggshell"
+    overflow="visible"
+    layout="stack"
+    stackDirection="vertical"
+    stackDistribution="start"
+    stackAlignment="center"
+ />

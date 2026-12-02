@@ -1,0 +1,22 @@
+{
+  "name": "skypulse",
+  "version": "1.0.0",
+  "description": "Sky Pulse — Drone Photography & Experiences Website (Framer Component & Design System)",
+  "main": "SkyPulseWebsite.tsx",
+  "scripts": {
+    "mcp:url": "node mcp.js getProjectWebsiteUrl",
+    "mcp:project": "node mcp.js getProjectXml",
+    "mcp:pull": "node mcp.js pull",
+    "mcp:push": "node mcp.js push"
+  },
+  "keywords": [
+    "skypulse",
+    "drone-photography",
+    "aerial-videography",
+    "framer",
+    "react",
+    "typescript"
+  ],
+  "author": "Weblaze",
+  "license": "MIT"
+}

@@ -1,0 +1,71 @@
+{
+  "brand": {
+    "name": "SKY PULSE",
+    "tagline": "Capturing Stories Beyond Sight",
+    "description": "Aerial drone photography, cinematic videography, drone shows and LED advertising.",
+    "typography": {
+      "display": {
+        "family": "Bricolage Grotesque",
+        "weights": [600, 700],
+        "rationale": "Echoes the fluidity and curves of the logomark creating a seamless visual flow."
+      },
+      "body": {
+        "family": "Roboto",
+        "weights": [400, 500],
+        "rationale": "Balances the fluidity with clean geometric structure."
+      }
+    },
+    "colors": {
+      "denim": {
+        "hex": "#14223D",
+        "rgb": "rgb(20, 34, 61)",
+        "role": "Primary Dark Neutral — Text, contrast elements, footers, package cards"
+      },
+      "eggshell": {
+        "hex": "#EDEEE8",
+        "rgb": "rgb(237, 238, 232)",
+        "role": "Primary Light Neutral — Canvas background, card surfaces, light contrast text"
+      },
+      "cerulean": {
+        "hex": "#3B4E9B",
+        "rgb": "rgb(59, 78, 155)",
+        "role": "Core Brand Blue — Brand identity, headers, deep aerial tones"
+      },
+      "olympicBlue": {
+        "hex": "#6299D1",
+        "rgb": "rgb(98, 153, 209)",
+        "role": "Aerial Sky Blue — Highlights, icons, aerial illustrations"
+      },
+      "powderBlue": {
+        "hex": "#B4CFE4",
+        "rgb": "rgb(180, 207, 228)",
+        "role": "Atmosphere Tint — Pill badges, secondary tags, surface tints"
+      },
+      "keyLime": {
+        "hex": "#D0D774",
+        "rgb": "rgb(208, 215, 116)",
+        "role": "High-Visibility Accent — Primary CTAs, featured badges, checkmarks"
+      }
+    },
+    "logos": {
+      "symbol": {
+        "path": "assets/logo-mark.png",
+        "description": "Two birds spreading their wings open to form an 'S' for SkyPulse, symbolizing effortless movement, coordination and high-definition aerial perspectives."
+      },
+      "lettermark": {
+        "path": "assets/logo-wordmark.png",
+        "description": "Uppercase 'SKY PULSE' with a subtle drone flight accent on the top right of the 'E'."
+      }
+    }
+  },
+  "framer": {
+    "mcpUrl": "https://mcp.unframer.co/mcp?id=b61de57a8b0538378dabd969ec355ed48241016ad9e0a3ba7d528c26d80e6094&secret=mEcf3GYBodCcVdfKvvCAYbKrqT3Y2ZQg",
+    "pageNodeId": "augiA20Il",
+    "componentCodeFileId": "t6o2fEe",
+    "breakpoints": {
+      "desktop": { "nodeId": "WQLkyLRf1", "width": "1200px" },
+      "tablet": { "nodeId": "ET412M8vX", "width": "810px" },
+      "phone": { "nodeId": "YqiBsUy2N", "width": "390px" }
+    }
+  }
+}
