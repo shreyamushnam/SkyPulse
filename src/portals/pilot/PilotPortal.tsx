@@ -1,0 +1,214 @@
+import { useState } from "react";
+import { BrandLogo } from "../../components/ui/BrandLogo";
+import { Icon, type IconName } from "../../components/ui/Icons";
+import { StatusBadge } from "../../components/ui/SharedUI";
+import { useSkyPulse } from "../../context/SkyPulseContext";
+import type { PilotModule } from "../../types/skypulse";
+import { getInitials } from "../../utils/format";
+import { PilotDashboard } from "./PilotDashboard";
+import { PilotJobDetails } from "./PilotJobDetails";
+import { PilotJobs } from "./PilotJobs";
+import { PilotLogin } from "./PilotLogin";
+import { PilotProfile } from "./PilotProfile";
+import { PilotSchedule } from "./PilotSchedule";
+
+interface PilotPortalProps {
+  activeModule: PilotModule;
+  onNavigateModule: (mod: PilotModule) => void;
+  onBackToLauncher: () => void;
+  onSwitchToAdmin: () => void;
+}
+
+const MODULE_META: Record<PilotModule, { title: string; subtitle: string; icon: IconName }> = {
+  dashboard: {
+    title: "Pilot Cockpit",
+    subtitle: "Live dispatch status, next mission & airspace weather",
+    icon: "dashboard",
+  },
+  jobs: {
+    title: "Assigned Jobs",
+    subtitle: "Incoming requests, upcoming shoots & mission history",
+    icon: "briefcase",
+  },
+  "job-details": {
+    title: "Mission Details",
+    subtitle: "Shot brief, pre-flight checklist & deliverable upload",
+    icon: "clipboard",
+  },
+  schedule: {
+    title: "Schedule & Availability",
+    subtitle: "Manage flight dates, time-off blocks & service radius",
+    icon: "calendar",
+  },
+  profile: {
+    title: "Pilot Profile",
+    subtitle: "DGCA license, registered fleet & payout details",
+    icon: "pilot",
+  },
+};
+
+export function PilotPortal({
+  activeModule,
+  onNavigateModule,
+  onBackToLauncher,
+  onSwitchToAdmin,
+}: PilotPortalProps) {
+  const { activePilot, bookings, logoutPilot } = useSkyPulse();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+
+  if (!activePilot) {
+    return <PilotLogin onBackToLauncher={onBackToLauncher} onSwitchToAdmin={onSwitchToAdmin} />;
+  }
+
+  const pilotJobs = bookings.filter((b) => b.pilotId === activePilot.id);
+  const requestCount = pilotJobs.filter((b) => b.missionStep === "Requested").length;
+  const meta = MODULE_META[activeModule];
+
+  const navItems: { id: PilotModule; label: string; count?: number }[] = [
+    { id: "dashboard", label: "Dashboard" },
+    { id: "jobs", label: "Assigned Jobs", count: requestCount || undefined },
+    { id: "job-details", label: "Job Details" },
+    { id: "schedule", label: "Schedule" },
+    { id: "profile", label: "Pilot Profile" },
+  ];
+
+  function selectModule(mod: PilotModule) {
+    onNavigateModule(mod);
+    setSidebarOpen(false);
+  }
+
+  function openJob(bookingId: string) {
+    setSelectedJobId(bookingId);
+    selectModule("job-details");
+  }
+
+  return (
+    <div className="sp-shell">
+      <div
+        className={`sp-sidebar-backdrop ${sidebarOpen ? "open" : ""}`}
+        onClick={() => setSidebarOpen(false)}
+      />
+
+      <aside
+        className={`sp-sidebar sp-sidebar-pilot ${sidebarOpen ? "open" : ""}`}
+        aria-label="Pilot navigation"
+      >
+        <div className="sp-sidebar-head">
+          <BrandLogo light onClick={onBackToLauncher} />
+          <button
+            type="button"
+            className="sp-sidebar-close"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+
+        <div className="sp-role-tag">
+          <span>Partner Cockpit</span>
+          <StatusBadge status={activePilot.availability} />
+        </div>
+
+        <nav className="sp-nav-list">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`sp-nav-item ${activeModule === item.id ? "active" : ""}`}
+              onClick={() => selectModule(item.id)}
+            >
+              <span className="sp-nav-item-main">
+                <Icon name={MODULE_META[item.id].icon} size={17} />
+                {item.label}
+              </span>
+              {item.count !== undefined && <span className="sp-nav-count">{item.count}</span>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sp-sidebar-foot">
+          <button type="button" className="sp-nav-item" onClick={onSwitchToAdmin}>
+            <span className="sp-nav-item-main">
+              <Icon name="sliders" size={17} />
+              Admin Console
+            </span>
+            <Icon name="diagonal" size={14} />
+          </button>
+          <button type="button" className="sp-nav-item" onClick={logoutPilot}>
+            <span className="sp-nav-item-main">
+              <Icon name="logout" size={17} />
+              Sign Out
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="sp-main">
+        <header className="sp-topbar">
+          <div className="sp-topbar-left">
+            <button
+              type="button"
+              className="sp-mobile-menu-btn"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <Icon name="menu" size={18} />
+            </button>
+            <div className="sp-topbar-title">
+              <h1>{meta.title}</h1>
+              <p>{meta.subtitle}</p>
+            </div>
+          </div>
+
+          <div className="sp-topbar-actions">
+            <StatusBadge status={activePilot.availability} />
+            <button
+              type="button"
+              className="sp-avatar-chip"
+              onClick={() => selectModule("profile")}
+              title="Pilot Profile"
+            >
+              <span className="sp-avatar-circle">{getInitials(activePilot.name)}</span>
+              <span className="sp-avatar-name">{activePilot.name}</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="sp-workspace">
+          {activeModule === "dashboard" && (
+            <PilotDashboard pilot={activePilot} onNavigate={selectModule} onOpenJob={openJob} />
+          )}
+          {activeModule === "jobs" && <PilotJobs pilot={activePilot} onOpenJob={openJob} />}
+          {activeModule === "job-details" && (
+            <PilotJobDetails
+              pilot={activePilot}
+              bookingId={selectedJobId}
+              onSelectJob={setSelectedJobId}
+              onBackToJobs={() => selectModule("jobs")}
+            />
+          )}
+          {activeModule === "schedule" && (
+            <PilotSchedule pilot={activePilot} onOpenJob={openJob} />
+          )}
+          {activeModule === "profile" && <PilotProfile pilot={activePilot} />}
+        </main>
+
+        <nav className="sp-pilot-bottom-nav" aria-label="Mobile quick navigation">
+          {(["dashboard", "jobs", "schedule", "profile"] as PilotModule[]).map((mod) => (
+            <button
+              key={mod}
+              type="button"
+              className={activeModule === mod ? "active" : ""}
+              onClick={() => selectModule(mod)}
+            >
+              <Icon name={MODULE_META[mod].icon} size={18} />
+              <span>{mod === "dashboard" ? "Home" : mod === "jobs" ? "Jobs" : mod === "schedule" ? "Schedule" : "Profile"}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+    </div>
+  );
+}
