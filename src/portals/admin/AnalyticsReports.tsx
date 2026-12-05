@@ -5,7 +5,7 @@ import { useSkyPulse } from "../../context/SkyPulseContext";
 import { downloadCsv, formatINR } from "../../utils/format";
 
 export function AnalyticsReports() {
-  const { bookings, pilots, payments, notify } = useSkyPulse();
+  const { bookings, customers, pilots, payments, notify } = useSkyPulse();
   const [period, setPeriod] = useState<"Q4 2026" | "Last 30 Days" | "Year to Date">("Q4 2026");
 
   const activeBookings = bookings.filter((b) => b.status !== "Cancelled");
@@ -30,7 +30,8 @@ export function AnalyticsReports() {
   const cityStats = Array.from(cityMap.entries()).sort((a, b) => b[1] - a[1]);
   const maxCityCount = Math.max(...cityStats.map(([, c]) => c), 1);
 
-  const topPilots = [...pilots].sort((a, b) => b.monthlyEarnings - a.monthlyEarnings).slice(0, 5);
+  const topPilots = [...pilots].sort((a, b) => b.monthlyEarnings - a.monthlyEarnings).slice(0, 4);
+  const topCustomers = [...customers].sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 4);
 
   const chartData =
     period === "Last 30 Days"
@@ -56,7 +57,7 @@ export function AnalyticsReports() {
   function handleExportCsv() {
     downloadCsv(
       `skypulse-bookings-report-${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Code", "Customer", "Package", "City", "Date", "Status", "Pilot", "Amount (INR)"],
+      ["Code", "Customer", "Package", "City", "Date", "Status", "Payment", "Pilot", "Amount (INR)"],
       bookings.map((b) => [
         b.code,
         b.customerName,
@@ -64,6 +65,7 @@ export function AnalyticsReports() {
         b.city,
         b.date,
         b.status,
+        b.paymentStatus,
         b.pilotName || "Unassigned",
         b.amount,
       ])
@@ -132,7 +134,7 @@ export function AnalyticsReports() {
 
         <section className="sp-card">
           <div className="sp-card-head">
-            <h3>Revenue by Service Line</h3>
+            <h3>Service-Wise Revenue</h3>
             <span className="sp-pill">Mix</span>
           </div>
           <div className="sp-bar-list">
@@ -154,10 +156,10 @@ export function AnalyticsReports() {
         </section>
       </div>
 
-      <div className="sp-grid-2">
+      <div className="sp-grid-3">
         <section className="sp-card">
           <div className="sp-card-head">
-            <h3>Regional Demand by City</h3>
+            <h3>Regional Demand</h3>
           </div>
           <div className="sp-bar-list">
             {cityStats.map(([cityName, count]) => (
@@ -179,7 +181,7 @@ export function AnalyticsReports() {
 
         <section className="sp-card">
           <div className="sp-card-head">
-            <h3>Top Pilot Performance</h3>
+            <h3>Pilot Performance</h3>
           </div>
           <div className="sp-list">
             {topPilots.map((p) => (
@@ -187,13 +189,37 @@ export function AnalyticsReports() {
                 <div className="sp-cell-stack">
                   <strong>{p.name}</strong>
                   <span>
-                    {p.city} · {p.completedJobs} jobs · {p.flightHours} flight hrs
+                    {p.city} · {p.completedJobs} jobs · {p.flightHours} hrs
                   </span>
                 </div>
                 <div style={{ textAlign: "right" }}>
                   <strong>{formatINR(p.monthlyEarnings)}</strong>
                   <div style={{ marginTop: 4 }}>
                     <StatusBadge status={`★ ${p.rating.toFixed(1)}`} />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="sp-card">
+          <div className="sp-card-head">
+            <h3>Customer Activity</h3>
+          </div>
+          <div className="sp-list">
+            {topCustomers.map((c) => (
+              <div key={c.id} className="sp-list-row">
+                <div className="sp-cell-stack">
+                  <strong>{c.name}</strong>
+                  <span>
+                    {c.company} · {c.totalBookings} bookings
+                  </span>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <strong>{formatINR(c.totalSpend)}</strong>
+                  <div style={{ marginTop: 4 }}>
+                    <StatusBadge status={c.segment} />
                   </div>
                 </div>
               </div>

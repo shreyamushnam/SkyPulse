@@ -6,6 +6,7 @@ import { useSkyPulse } from "../../context/SkyPulseContext";
 import type { PilotModule } from "../../types/skypulse";
 import { getInitials } from "../../utils/format";
 import { PilotDashboard } from "./PilotDashboard";
+import { PilotEarnings } from "./PilotEarnings";
 import { PilotJobDetails } from "./PilotJobDetails";
 import { PilotJobs } from "./PilotJobs";
 import { PilotLogin } from "./PilotLogin";
@@ -22,27 +23,32 @@ interface PilotPortalProps {
 const MODULE_META: Record<PilotModule, { title: string; subtitle: string; icon: IconName }> = {
   dashboard: {
     title: "Pilot Cockpit",
-    subtitle: "Live dispatch status, next mission & airspace weather",
+    subtitle: "Live dispatch status, today's shoots & airspace weather",
     icon: "dashboard",
   },
   jobs: {
     title: "Assigned Jobs",
-    subtitle: "Incoming requests, upcoming shoots & mission history",
+    subtitle: "Accept/reject assignments, inspect briefs & track status",
     icon: "briefcase",
   },
   "job-details": {
     title: "Mission Details",
-    subtitle: "Shot brief, pre-flight checklist & deliverable upload",
+    subtitle: "Navigation, pre-flight checklist & deliverable uploads",
     icon: "clipboard",
   },
   schedule: {
     title: "Schedule & Availability",
-    subtitle: "Manage flight dates, time-off blocks & service radius",
+    subtitle: "Daily, weekly & monthly schedule plus shift availability",
     icon: "calendar",
+  },
+  earnings: {
+    title: "Earnings & Payouts",
+    subtitle: "Completed job payouts, pending amounts & monthly summary",
+    icon: "wallet",
   },
   profile: {
     title: "Pilot Profile",
-    subtitle: "DGCA license, registered fleet & payout details",
+    subtitle: "DGCA certifications, registered fleet & payout details",
     icon: "pilot",
   },
 };
@@ -62,7 +68,7 @@ export function PilotPortal({
   }
 
   const pilotJobs = bookings.filter((b) => b.pilotId === activePilot.id);
-  const requestCount = pilotJobs.filter((b) => b.missionStep === "Requested").length;
+  const requestCount = pilotJobs.filter((b) => b.missionStep === "Assigned").length;
   const meta = MODULE_META[activeModule];
 
   const navItems: { id: PilotModule; label: string; count?: number }[] = [
@@ -70,6 +76,7 @@ export function PilotPortal({
     { id: "jobs", label: "Assigned Jobs", count: requestCount || undefined },
     { id: "job-details", label: "Job Details" },
     { id: "schedule", label: "Schedule" },
+    { id: "earnings", label: "Earnings" },
     { id: "profile", label: "Pilot Profile" },
   ];
 
@@ -192,11 +199,14 @@ export function PilotPortal({
           {activeModule === "schedule" && (
             <PilotSchedule pilot={activePilot} onOpenJob={openJob} />
           )}
+          {activeModule === "earnings" && (
+            <PilotEarnings pilot={activePilot} onOpenJob={openJob} />
+          )}
           {activeModule === "profile" && <PilotProfile pilot={activePilot} />}
         </main>
 
         <nav className="sp-pilot-bottom-nav" aria-label="Mobile quick navigation">
-          {(["dashboard", "jobs", "schedule", "profile"] as PilotModule[]).map((mod) => (
+          {(["dashboard", "jobs", "schedule", "earnings"] as PilotModule[]).map((mod) => (
             <button
               key={mod}
               type="button"
@@ -204,7 +214,15 @@ export function PilotPortal({
               onClick={() => selectModule(mod)}
             >
               <Icon name={MODULE_META[mod].icon} size={18} />
-              <span>{mod === "dashboard" ? "Home" : mod === "jobs" ? "Jobs" : mod === "schedule" ? "Schedule" : "Profile"}</span>
+              <span>
+                {mod === "dashboard"
+                  ? "Home"
+                  : mod === "jobs"
+                    ? "Jobs"
+                    : mod === "schedule"
+                      ? "Schedule"
+                      : "Earnings"}
+              </span>
             </button>
           ))}
         </nav>

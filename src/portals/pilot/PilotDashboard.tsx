@@ -10,16 +10,19 @@ interface PilotDashboardProps {
   onOpenJob: (bookingId: string) => void;
 }
 
+const TODAY_ISO = "2026-12-05";
+
 export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardProps) {
   const { bookings, setPilotAvailability, respondToJob } = useSkyPulse();
 
   const myJobs = bookings.filter((b) => b.pilotId === pilot.id);
-  const newRequests = myJobs.filter((b) => b.missionStep === "Requested");
-  const activeOrUpcoming = myJobs.filter(
-    (b) => b.status !== "Completed" && b.status !== "Cancelled" && b.missionStep !== "Declined"
+  const pendingAssignments = myJobs.filter((b) => b.missionStep === "Assigned");
+  const todaysJobs = myJobs.filter((b) => b.date === TODAY_ISO && b.status !== "Cancelled");
+  const upcomingJobs = myJobs.filter(
+    (b) => b.date > TODAY_ISO && b.status !== "Completed" && b.status !== "Cancelled"
   );
-  const completedMissions = myJobs.filter((b) => b.status === "Completed");
-  const nextMission = activeOrUpcoming[0] || null;
+  const completedJobs = myJobs.filter((b) => b.status === "Completed");
+  const nextMission = todaysJobs[0] || upcomingJobs[0] || pendingAssignments[0] || null;
 
   return (
     <>
@@ -64,29 +67,29 @@ export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardP
 
       <div className="sp-stats-grid">
         <StatCard
-          label="Active & Upcoming Jobs"
-          value={activeOrUpcoming.length}
-          hint={`${newRequests.length} awaiting acceptance`}
-          icon="briefcase"
+          label="Today's Jobs"
+          value={todaysJobs.length}
+          hint={`${upcomingJobs.length} upcoming · ${pendingAssignments.length} pending accept`}
+          icon="clock"
           accent="cerulean"
         />
         <StatCard
-          label="This Month Earnings"
+          label="Monthly Earnings"
           value={formatINR(pilot.monthlyEarnings)}
           hint={`Day rate ${formatINR(pilot.dayRate)}`}
           icon="wallet"
           accent="powder"
         />
         <StatCard
-          label="Completed Missions"
-          value={pilot.completedJobs + completedMissions.length}
+          label="Completed Jobs"
+          value={pilot.completedJobs + completedJobs.length}
           hint={`${pilot.flightHours} total flight hours`}
           icon="drone"
         />
         <StatCard
-          label="Client Rating"
-          value={`★ ${pilot.rating.toFixed(1)}`}
-          hint="Verified SkyPulse Partner"
+          label="Assigned Total"
+          value={myJobs.length}
+          hint={`★ ${pilot.rating.toFixed(1)} partner rating`}
           icon="star"
         />
       </div>
@@ -136,7 +139,7 @@ export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardP
                   className="sp-button"
                   onClick={() => onOpenJob(nextMission.id)}
                 >
-                  Open Mission & Checklist
+                  Open Mission & Uploads
                   <Icon name="arrow" size={16} />
                 </button>
                 <button
@@ -144,7 +147,14 @@ export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardP
                   className="sp-button sp-button-ghost"
                   onClick={() => onNavigate("jobs")}
                 >
-                  View All Jobs ({myJobs.length})
+                  All Assigned Jobs ({myJobs.length})
+                </button>
+                <button
+                  type="button"
+                  className="sp-button sp-button-ghost"
+                  onClick={() => onNavigate("earnings")}
+                >
+                  Earnings History
                 </button>
               </div>
             </>
@@ -188,19 +198,19 @@ export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardP
         </section>
       </div>
 
-      {newRequests.length > 0 && (
+      {pendingAssignments.length > 0 && (
         <section className="sp-card">
           <div className="sp-card-head">
             <div>
-              <h3>New Dispatch Requests ({newRequests.length})</h3>
+              <h3>Pending Assignments ({pendingAssignments.length})</h3>
               <p style={{ fontSize: 12.5, opacity: 0.72 }}>
-                Review and confirm these newly assigned SkyPulse shoots.
+                Accept or open job brief to reject with a reason.
               </p>
             </div>
           </div>
 
           <div className="sp-list">
-            {newRequests.map((job) => (
+            {pendingAssignments.map((job) => (
               <div key={job.id} className="sp-list-row" style={{ flexWrap: "wrap" }}>
                 <div className="sp-cell-stack">
                   <strong>
@@ -220,17 +230,10 @@ export function PilotDashboard({ pilot, onNavigate, onOpenJob }: PilotDashboardP
                   </button>
                   <button
                     type="button"
-                    className="sp-button sp-button-sm sp-button-danger"
-                    onClick={() => respondToJob(job.id, false)}
-                  >
-                    Decline
-                  </button>
-                  <button
-                    type="button"
-                    className="sp-button sp-button-sm sp-button-ghost"
+                    className="sp-button sp-button-sm sp-button-dark"
                     onClick={() => onOpenJob(job.id)}
                   >
-                    Brief
+                    Brief / Reject
                   </button>
                 </div>
               </div>

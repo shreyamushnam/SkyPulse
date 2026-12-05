@@ -4,15 +4,23 @@ import {
   INITIAL_ADMIN_PROFILE,
   INITIAL_BOOKINGS,
   INITIAL_CUSTOMERS,
+  INITIAL_NOTIFICATIONS,
   INITIAL_PACKAGES,
   INITIAL_PAYMENTS,
   INITIAL_PILOTS,
 } from "../data/mockData";
+import {
+  loadSnapshot,
+  saveSnapshot,
+  type SkyPulsePersistedSnapshot,
+} from "../services/skyPulseService";
 import type {
   AdminProfile,
   Booking,
   BookingStatus,
   Customer,
+  DeliverableFile,
+  NotificationItem,
   PaymentMethod,
   PaymentRecord,
   PaymentStatus,
@@ -23,7 +31,7 @@ import type {
   ServicePackage,
 } from "../types/skypulse";
 
-const STORAGE_KEY = "skypulse_portal_state_v1";
+const STORAGE_KEY = "skypulse_portal_state_v2";
 
 export interface ToastMessage {
   id: string;
@@ -32,47 +40,32 @@ export interface ToastMessage {
   tone?: "success" | "info" | "warning";
 }
 
-interface PersistedState {
-  bookings: Booking[];
-  customers: Customer[];
-  pilots: Pilot[];
-  packages: ServicePackage[];
-  payments: PaymentRecord[];
-  adminProfile: AdminProfile;
-  adminAuthenticated: boolean;
-  activePilotId: string | null;
-}
-
-const DEFAULT_STATE: PersistedState = {
+const DEFAULT_STATE: SkyPulsePersistedSnapshot = {
   bookings: INITIAL_BOOKINGS,
   customers: INITIAL_CUSTOMERS,
   pilots: INITIAL_PILOTS,
   packages: INITIAL_PACKAGES,
   payments: INITIAL_PAYMENTS,
+  notifications: INITIAL_NOTIFICATIONS,
   adminProfile: INITIAL_ADMIN_PROFILE,
   adminAuthenticated: false,
   activePilotId: null,
 };
 
-function loadInitialState(): PersistedState {
-  if (typeof window === "undefined") return DEFAULT_STATE;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    return {
-      bookings: parsed.bookings ?? INITIAL_BOOKINGS,
-      customers: parsed.customers ?? INITIAL_CUSTOMERS,
-      pilots: parsed.pilots ?? INITIAL_PILOTS,
-      packages: parsed.packages ?? INITIAL_PACKAGES,
-      payments: parsed.payments ?? INITIAL_PAYMENTS,
-      adminProfile: parsed.adminProfile ?? INITIAL_ADMIN_PROFILE,
-      adminAuthenticated: Boolean(parsed.adminAuthenticated),
-      activePilotId: parsed.activePilotId ?? null,
-    };
-  } catch {
-    return DEFAULT_STATE;
-  }
+function loadInitialState(): SkyPulsePersistedSnapshot {
+  const parsed = loadSnapshot(STORAGE_KEY);
+  if (!parsed) return DEFAULT_STATE;
+  return {
+    bookings: parsed.bookings ?? INITIAL_BOOKINGS,
+    customers: parsed.customers ?? INITIAL_CUSTOMERS,
+    pilots: parsed.pilots ?? INITIAL_PILOTS,
+    packages: parsed.packages ?? INITIAL_PACKAGES,
+    payments: parsed.payments ?? INITIAL_PAYMENTS,
+    notifications: parsed.notifications ?? INITIAL_NOTIFICATIONS,
+    adminProfile: parsed.adminProfile ?? INITIAL_ADMIN_PROFILE,
+    adminAuthenticated: Boolean(parsed.adminAuthenticated),
+    activePilotId: parsed.activePilotId ?? null,
+  };
 }
 
 export interface NewBookingInput {
@@ -95,6 +88,7 @@ interface SkyPulseContextValue {
   pilots: Pilot[];
   packages: ServicePackage[];
   payments: PaymentRecord[];
+  notifications: NotificationItem[];
   adminProfile: AdminProfile;
   adminAuthenticated: boolean;
   activePilot: Pilot | null;
@@ -108,17 +102,27 @@ interface SkyPulseContextValue {
   loginPilot: (email: string, password: string, preferredPilotId?: string) => { ok: boolean; error?: string };
   logoutPilot: () => void;
 
+  // Notifications
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+
   // Bookings
   createBooking: (input: NewBookingInput) => void;
+  approveBooking: (bookingId: string) => void;
+  rejectBooking: (bookingId: string, reason?: string) => void;
+  rescheduleBooking: (bookingId: string, date: string, timeSlot: string) => void;
+  cancelBooking: (bookingId: string, reason?: string) => void;
   updateBookingStatus: (bookingId: string, status: BookingStatus) => void;
   assignPilotToBooking: (bookingId: string, pilotId: string | null) => void;
   updateBookingNotes: (bookingId: string, adminNotes: string) => void;
 
   // Pilot Job Actions
-  respondToJob: (bookingId: string, accept: boolean) => void;
+  respondToJob: (bookingId: string, accept: boolean, rejectionReason?: string) => void;
   advanceMissionStep: (bookingId: string, step: PilotMissionStep) => void;
   toggleChecklistItem: (bookingId: string, itemId: string) => void;
   submitDeliverable: (bookingId: string, deliverableUrl: string) => void;
+  addDeliverableFile: (bookingId: string, file: Omit<DeliverableFile, "id" | "bookingId" | "uploadedAt">) => void;
+  removeDeliverableFile: (bookingId: string, fileId: string) => void;
 
   // Customers
   addCustomer: (customer: Omit<Customer, "id" | "totalBookings" | "totalSpend" | "joinedDate">) => void;
@@ -146,16 +150,29 @@ interface SkyPulseContextValue {
 
 const SkyPulseContext = createContext<SkyPulseContextValue | null>(null);
 
+function makeNotification(
+  category: NotificationItem["category"],
+  title: string,
+  message: string,
+  bookingCode?: string
+): NotificationItem {
+  return {
+    id: `not-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    category,
+    title,
+    message,
+    bookingCode,
+    timestamp: "Just now",
+    read: false,
+  };
+}
+
 export function SkyPulseProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [state, setState] = useState<SkyPulsePersistedSnapshot>(loadInitialState);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors in restricted environments
-    }
+    saveSnapshot(STORAGE_KEY, state);
   }, [state]);
 
   function notify(title: string, detail?: string, tone: ToastMessage["tone"] = "success") {
@@ -212,6 +229,20 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
     notify("Signed out", "Pilot session closed.", "info");
   }
 
+  function markNotificationRead(id: string) {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    }));
+  }
+
+  function markAllNotificationsRead() {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, read: true })),
+    }));
+  }
+
   function createBooking(input: NewBookingInput) {
     const customer = state.customers.find((c) => c.id === input.customerId);
     const pkg = state.packages.find((p) => p.id === input.packageId);
@@ -236,14 +267,14 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
       serviceCategory: pkg.category,
       city: input.city,
       venue: input.venue,
-      coordinates: "GPS Pending Site Pin",
+      coordinates: "19.0760,72.8777",
       date: input.date,
       timeSlot: input.timeSlot,
       durationHours: input.durationHours,
       amount: input.amount,
       pilotPayout: Math.round(input.amount * 0.48),
       status: pilot ? "Assigned" : "Confirmed",
-      missionStep: "Requested",
+      missionStep: "Assigned",
       pilotId: pilot ? pilot.id : null,
       pilotName: pilot ? pilot.name : null,
       equipmentRequired: pkg.title.includes("Show")
@@ -253,7 +284,9 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
       airspaceZone: input.airspaceZone,
       weatherNote: "Pending pre-flight check",
       adminNotes: "Created via SkyPulse Admin Dispatch.",
+      paymentStatus: "Pending",
       deliverableUrl: "",
+      deliverables: [],
       checklist: DEFAULT_CHECKLIST(),
       createdAt: new Date().toISOString().slice(0, 10),
     };
@@ -275,10 +308,18 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
       paidDate: "—",
     };
 
+    const notif = makeNotification(
+      "booking",
+      "Booking Created",
+      `${code} (${pkg.title}) scheduled for ${customer.name} in ${input.city}.`,
+      code
+    );
+
     setState((prev) => ({
       ...prev,
       bookings: [newBooking, ...prev.bookings],
       payments: [newPayment, ...prev.payments],
+      notifications: [notif, ...prev.notifications],
       customers: prev.customers.map((c) =>
         c.id === customer.id
           ? { ...c, totalBookings: c.totalBookings + 1, totalSpend: c.totalSpend + input.amount }
@@ -292,25 +333,142 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
     notify("Booking Created", `${code} scheduled for ${customer.name}`);
   }
 
+  function approveBooking(bookingId: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? { ...b, status: b.pilotId ? "Assigned" : "Confirmed" }
+          : b
+      ),
+      notifications: [
+        makeNotification(
+          "booking",
+          "Booking Approved",
+          `${target.code} approved for ${target.customerName}.`,
+          target.code
+        ),
+        ...prev.notifications,
+      ],
+    }));
+    notify("Booking Approved", `${target.code} moved to Confirmed.`);
+  }
+
+  function rejectBooking(bookingId: string, reason?: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    const note = reason?.trim() || "Rejected by operations desk.";
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              status: "Cancelled",
+              missionStep: "Cancelled",
+              pilotId: null,
+              pilotName: null,
+              rejectionReason: note,
+            }
+          : b
+      ),
+      notifications: [
+        makeNotification(
+          "cancellation",
+          "Booking Rejected",
+          `${target.code} rejected: ${note}`,
+          target.code
+        ),
+        ...prev.notifications,
+      ],
+    }));
+    notify("Booking Rejected", `${target.code} marked Cancelled.`, "warning");
+  }
+
+  function rescheduleBooking(bookingId: string, date: string, timeSlot: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId ? { ...b, date, timeSlot } : b
+      ),
+      notifications: [
+        makeNotification(
+          "booking",
+          "Booking Rescheduled",
+          `${target.code} moved to ${date} (${timeSlot}).`,
+          target.code
+        ),
+        ...prev.notifications,
+      ],
+    }));
+    notify("Booking Rescheduled", `${target.code} updated to ${date}.`);
+  }
+
+  function cancelBooking(bookingId: string, reason?: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    const note = reason?.trim() || "Cancelled via Admin Dispatch.";
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              status: "Cancelled",
+              missionStep: "Cancelled",
+              rejectionReason: note,
+            }
+          : b
+      ),
+      notifications: [
+        makeNotification(
+          "cancellation",
+          "Booking Cancelled",
+          `${target.code} cancelled: ${note}`,
+          target.code
+        ),
+        ...prev.notifications,
+      ],
+    }));
+    notify("Booking Cancelled", `${target.code} cancelled.`, "warning");
+  }
+
   function updateBookingStatus(bookingId: string, status: BookingStatus) {
+    const target = state.bookings.find((b) => b.id === bookingId);
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) => {
         if (b.id !== bookingId) return b;
         let missionStep = b.missionStep;
         if (status === "Completed") missionStep = "Completed";
-        if (status === "Cancelled") missionStep = "Declined";
-        if (status === "In Flight" && (b.missionStep === "Requested" || b.missionStep === "Accepted")) {
-          missionStep = "In Flight";
-        }
+        if (status === "Cancelled") missionStep = "Cancelled";
+        if (status === "In Progress") missionStep = "In Progress";
+        if (status === "Assigned" && b.missionStep === "Cancelled") missionStep = "Assigned";
         return { ...b, status, missionStep };
       }),
+      notifications:
+        target && (status === "Completed" || status === "Cancelled")
+          ? [
+              makeNotification(
+                status === "Completed" ? "completion" : "cancellation",
+                `Booking ${status}`,
+                `${target.code} marked ${status}.`,
+                target.code
+              ),
+              ...prev.notifications,
+            ]
+          : prev.notifications,
     }));
     notify("Booking Status Updated", `Status set to ${status}`);
   }
 
   function assignPilotToBooking(bookingId: string, pilotId: string | null) {
     const pilot = pilotId ? state.pilots.find((p) => p.id === pilotId) : null;
+    const target = state.bookings.find((b) => b.id === bookingId);
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) =>
@@ -319,11 +477,29 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
               ...b,
               pilotId: pilot ? pilot.id : null,
               pilotName: pilot ? pilot.name : null,
-              status: pilot ? (b.status === "Pending" || b.status === "Confirmed" ? "Assigned" : b.status) : "Confirmed",
-              missionStep: pilot ? "Requested" : b.missionStep,
+              status: pilot
+                ? b.status === "Pending" || b.status === "Confirmed"
+                  ? "Assigned"
+                  : b.status
+                : "Confirmed",
+              missionStep: "Assigned",
+              rejectionReason: undefined,
             }
           : b
       ),
+      notifications: target
+        ? [
+            makeNotification(
+              "assignment",
+              pilot ? "Pilot Assigned" : "Pilot Unassigned",
+              pilot
+                ? `${pilot.name} assigned to ${target.code} (${target.city}).`
+                : `${target.code} returned to unassigned queue.`,
+              target.code
+            ),
+            ...prev.notifications,
+          ]
+        : prev.notifications,
     }));
     notify(
       pilot ? "Pilot Assigned" : "Pilot Unassigned",
@@ -340,45 +516,71 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
     notify("Notes Saved", "Booking dispatch notes updated.");
   }
 
-  function respondToJob(bookingId: string, accept: boolean) {
+  function respondToJob(bookingId: string, accept: boolean, rejectionReason?: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    const reasonText = rejectionReason?.trim() || "Pilot unavailable for requested slot.";
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) =>
         b.id === bookingId
           ? {
               ...b,
-              missionStep: accept ? "Accepted" : "Declined",
+              missionStep: accept ? "Accepted" : "Assigned",
               status: accept ? "Assigned" : "Confirmed",
               pilotId: accept ? b.pilotId : null,
               pilotName: accept ? b.pilotName : null,
+              rejectionReason: accept ? undefined : reasonText,
             }
           : b
       ),
+      notifications: target
+        ? [
+            makeNotification(
+              accept ? "assignment" : "cancellation",
+              accept ? "Job Accepted by Pilot" : "Pilot Declined Assignment",
+              accept
+                ? `${target.pilotName || "Pilot"} accepted ${target.code}.`
+                : `${target.pilotName || "Pilot"} declined ${target.code}: ${reasonText}`,
+              target.code
+            ),
+            ...prev.notifications,
+          ]
+        : prev.notifications,
     }));
     notify(
-      accept ? "Mission Accepted" : "Mission Declined",
-      accept ? "Added to your active flight schedule." : "Returned to dispatch pool.",
+      accept ? "Mission Accepted" : "Assignment Declined",
+      accept ? "Added to your active flight schedule." : "Reason logged & returned to dispatch.",
       accept ? "success" : "warning"
     );
   }
 
   function advanceMissionStep(bookingId: string, step: PilotMissionStep) {
+    const target = state.bookings.find((b) => b.id === bookingId);
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) => {
         if (b.id !== bookingId) return b;
         let status: BookingStatus = b.status;
-        if (step === "Pre-Flight" || step === "In Flight" || step === "Footage Uploaded") {
-          status = "In Flight";
-        } else if (step === "Completed") {
-          status = "Completed";
-        } else if (step === "Accepted" || step === "En Route") {
-          status = "Assigned";
-        }
+        if (step === "In Progress") status = "In Progress";
+        else if (step === "Completed") status = "Completed";
+        else if (step === "Cancelled") status = "Cancelled";
+        else if (step === "Accepted" || step === "Assigned") status = "Assigned";
         return { ...b, missionStep: step, status };
       }),
+      notifications:
+        target && (step === "Completed" || step === "Cancelled")
+          ? [
+              makeNotification(
+                step === "Completed" ? "completion" : "cancellation",
+                `Mission ${step}`,
+                `${target.pilotName || "Pilot"} marked ${target.code} as ${step}.`,
+                target.code
+              ),
+              ...prev.notifications,
+            ]
+          : prev.notifications,
     }));
-    notify("Mission Progress Updated", `Current phase: ${step}`);
+    notify("Mission Status Updated", `Current status: ${step}`);
   }
 
   function toggleChecklistItem(bookingId: string, itemId: string) {
@@ -396,6 +598,7 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
   }
 
   function submitDeliverable(bookingId: string, deliverableUrl: string) {
+    const target = state.bookings.find((b) => b.id === bookingId);
     setState((prev) => ({
       ...prev,
       bookings: prev.bookings.map((b) =>
@@ -403,13 +606,68 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
           ? {
               ...b,
               deliverableUrl,
-              missionStep: "Footage Uploaded",
-              status: "In Flight",
+              missionStep: b.missionStep === "Completed" ? "Completed" : "In Progress",
             }
           : b
       ),
+      notifications: target
+        ? [
+            makeNotification(
+              "completion",
+              "Deliverable Link Updated",
+              `${target.pilotName || "Pilot"} attached delivery link for ${target.code}.`,
+              target.code
+            ),
+            ...prev.notifications,
+          ]
+        : prev.notifications,
     }));
     notify("Deliverable Linked", "Footage link logged for client & admin review.");
+  }
+
+  function addDeliverableFile(
+    bookingId: string,
+    file: Omit<DeliverableFile, "id" | "bookingId" | "uploadedAt">
+  ) {
+    const target = state.bookings.find((b) => b.id === bookingId);
+    const created: DeliverableFile = {
+      ...file,
+      id: `del-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      bookingId,
+      uploadedAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    };
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? { ...b, deliverables: [created, ...b.deliverables] }
+          : b
+      ),
+      notifications: target
+        ? [
+            makeNotification(
+              "completion",
+              "Deliverable File Added",
+              `${file.name} (${file.kind}) attached to ${target.code} in local preview.`,
+              target.code
+            ),
+            ...prev.notifications,
+          ]
+        : prev.notifications,
+    }));
+    notify("File Attached", `${file.name} queued with booking ${target?.code || ""}`);
+  }
+
+  function removeDeliverableFile(bookingId: string, fileId: string) {
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.map((b) =>
+        b.id === bookingId
+          ? { ...b, deliverables: b.deliverables.filter((d) => d.id !== fileId) }
+          : b
+      ),
+    }));
+    notify("File Removed", undefined, "info");
   }
 
   function addCustomer(customer: Omit<Customer, "id" | "totalBookings" | "totalSpend" | "joinedDate">) {
@@ -525,6 +783,7 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
 
   function updatePaymentStatus(paymentId: string, status: PaymentStatus, method?: PaymentMethod) {
     const today = new Date().toISOString().slice(0, 10);
+    const targetPay = state.payments.find((p) => p.id === paymentId);
     setState((prev) => ({
       ...prev,
       payments: prev.payments.map((pay) => {
@@ -543,8 +802,13 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
           paidDate: status === "Pending" ? "—" : today,
         };
       }),
+      bookings: targetPay
+        ? prev.bookings.map((b) =>
+            b.id === targetPay.bookingId ? { ...b, paymentStatus: status } : b
+          )
+        : prev.bookings,
     }));
-    notify("Payment Record Updated", `Marked as ${status}`);
+    notify("Payment Record Updated", `Status recorded as ${status}`);
   }
 
   function updateAdminProfile(patch: Partial<AdminProfile>) {
@@ -576,6 +840,7 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         pilots: state.pilots,
         packages: state.packages,
         payments: state.payments,
+        notifications: state.notifications,
         adminProfile: state.adminProfile,
         adminAuthenticated: state.adminAuthenticated,
         activePilot,
@@ -586,7 +851,13 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         logoutAdmin,
         loginPilot,
         logoutPilot,
+        markNotificationRead,
+        markAllNotificationsRead,
         createBooking,
+        approveBooking,
+        rejectBooking,
+        rescheduleBooking,
+        cancelBooking,
         updateBookingStatus,
         assignPilotToBooking,
         updateBookingNotes,
@@ -594,6 +865,8 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         advanceMissionStep,
         toggleChecklistItem,
         submitDeliverable,
+        addDeliverableFile,
+        removeDeliverableFile,
         addCustomer,
         updateCustomer,
         addPilot,

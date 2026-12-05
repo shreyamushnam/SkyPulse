@@ -2,16 +2,29 @@ import { useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icons";
 import { Drawer, EmptyState, Modal, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
-import type { PilotAvailability, PilotVerification } from "../../types/skypulse";
+import type { Pilot, PilotAvailability, PilotVerification } from "../../types/skypulse";
 import { formatDateShort, formatINR, getInitials } from "../../utils/format";
 
 export function PilotManagement() {
-  const { pilots, bookings, addPilot, setPilotVerification, setPilotAvailability } = useSkyPulse();
+  const {
+    pilots,
+    bookings,
+    addPilot,
+    updatePilot,
+    setPilotVerification,
+    setPilotAvailability,
+  } = useSkyPulse();
   const [search, setSearch] = useState("");
   const [verificationFilter, setVerificationFilter] = useState<"All" | PilotVerification>("All");
   const [availabilityFilter, setAvailabilityFilter] = useState<"All" | PilotAvailability>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+
+  // Edit Pilot state
+  const [editCity, setEditCity] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editDayRate, setEditDayRate] = useState(12000);
+  const [editRadius, setEditRadius] = useState(100);
 
   // Add Pilot form
   const [name, setName] = useState("");
@@ -39,6 +52,25 @@ export function PilotManagement() {
 
   const selected = pilots.find((p) => p.id === selectedId) || null;
   const pilotMissions = selected ? bookings.filter((b) => b.pilotId === selected.id) : [];
+
+  function openPilot(p: Pilot) {
+    setSelectedId(p.id);
+    setEditCity(p.city);
+    setEditPhone(p.phone);
+    setEditDayRate(p.dayRate);
+    setEditRadius(p.serviceRadiusKm);
+  }
+
+  function handleSavePilotEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    updatePilot(selected.id, {
+      city: editCity.trim(),
+      phone: editPhone.trim(),
+      dayRate: editDayRate,
+      serviceRadiusKm: editRadius,
+    });
+  }
 
   function handleAddSubmit(e: FormEvent) {
     e.preventDefault();
@@ -166,7 +198,7 @@ export function PilotManagement() {
                   <button
                     type="button"
                     className="sp-button sp-button-sm sp-button-dark"
-                    onClick={() => setSelectedId(p.id)}
+                    onClick={() => openPilot(p)}
                   >
                     Manage Pilot
                   </button>
@@ -194,12 +226,6 @@ export function PilotManagement() {
 
             <div className="sp-detail-kv">
               <div>
-                <span>City & Radius</span>
-                <strong>
-                  {selected.city} ({selected.serviceRadiusKm} km)
-                </strong>
-              </div>
-              <div>
                 <span>Completed Jobs</span>
                 <strong>
                   {selected.completedJobs} shoots · ★ {selected.rating.toFixed(1)}
@@ -212,10 +238,6 @@ export function PilotManagement() {
               <div>
                 <span>Primary UIN</span>
                 <strong>{selected.uinPrimary}</strong>
-              </div>
-              <div>
-                <span>Contact</span>
-                <strong>{selected.phone}</strong>
               </div>
               <div>
                 <span>Monthly Payouts</span>
@@ -263,6 +285,43 @@ export function PilotManagement() {
                 </select>
               </label>
             </div>
+
+            <form className="sp-card" style={{ padding: 15, gap: 10 }} onSubmit={handleSavePilotEdit}>
+              <strong style={{ fontSize: 13 }}>Edit Pilot Details</strong>
+              <div className="sp-form-grid-2">
+                <label className="sp-field">
+                  City
+                  <input value={editCity} onChange={(e) => setEditCity(e.target.value)} required />
+                </label>
+                <label className="sp-field">
+                  Phone
+                  <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} required />
+                </label>
+                <label className="sp-field">
+                  Day Rate (₹)
+                  <input
+                    type="number"
+                    min={3000}
+                    step={500}
+                    value={editDayRate}
+                    onChange={(e) => setEditDayRate(Number(e.target.value) || 0)}
+                  />
+                </label>
+                <label className="sp-field">
+                  Radius (km)
+                  <input
+                    type="number"
+                    min={20}
+                    max={500}
+                    value={editRadius}
+                    onChange={(e) => setEditRadius(Number(e.target.value) || 50)}
+                  />
+                </label>
+              </div>
+              <button type="submit" className="sp-button sp-button-sm sp-button-dark">
+                Save Pilot Edits
+              </button>
+            </form>
 
             <div className="sp-list">
               <strong style={{ fontSize: 13 }}>Assigned Missions ({pilotMissions.length})</strong>

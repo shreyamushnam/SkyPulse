@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BrandLogo } from "../../components/ui/BrandLogo";
 import { Icon, type IconName } from "../../components/ui/Icons";
+import { Drawer, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
 import type { AdminModule } from "../../types/skypulse";
 import { getInitials } from "../../utils/format";
@@ -29,7 +30,7 @@ const MODULE_META: Record<AdminModule, { title: string; subtitle: string; icon: 
   },
   bookings: {
     title: "Booking Management",
-    subtitle: "Schedule shoots, assign pilots & manage airspace clearance",
+    subtitle: "Approve, reschedule, cancel, assign pilots & track payments",
     icon: "calendar",
   },
   customers: {
@@ -54,7 +55,7 @@ const MODULE_META: Record<AdminModule, { title: string; subtitle: string; icon: 
   },
   analytics: {
     title: "Analytics & Reports",
-    subtitle: "Service revenue mix, city demand & CSV exports",
+    subtitle: "Service revenue mix, pilot performance, customer activity & CSV exports",
     icon: "chart",
   },
   settings: {
@@ -70,8 +71,18 @@ export function AdminPortal({
   onBackToLauncher,
   onSwitchToPilot,
 }: AdminPortalProps) {
-  const { adminAuthenticated, adminProfile, bookings, pilots, logoutAdmin } = useSkyPulse();
+  const {
+    adminAuthenticated,
+    adminProfile,
+    bookings,
+    pilots,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    logoutAdmin,
+  } = useSkyPulse();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   if (!adminAuthenticated) {
     return <AdminLogin onBackToLauncher={onBackToLauncher} onSwitchToPilot={onSwitchToPilot} />;
@@ -81,6 +92,7 @@ export function AdminPortal({
     (b) => !b.pilotId && b.status !== "Cancelled" && b.status !== "Completed"
   ).length;
   const pendingPilotCount = pilots.filter((p) => p.verification === "Pending Review").length;
+  const unreadNotifs = notifications.filter((n) => !n.read).length;
 
   const navItems: { id: AdminModule; label: string; count?: number }[] = [
     { id: "overview", label: "Dashboard" },
@@ -123,7 +135,7 @@ export function AdminPortal({
         <div className="sp-role-tag">
           <span>Admin Command</span>
           <span className="sp-pill" style={{ minHeight: 20, padding: "2px 8px", fontSize: 9.5 }}>
-            Ops Live
+            Local Demo
           </span>
         </div>
 
@@ -148,11 +160,7 @@ export function AdminPortal({
         </nav>
 
         <div className="sp-sidebar-foot">
-          <button
-            type="button"
-            className="sp-nav-item"
-            onClick={onSwitchToPilot}
-          >
+          <button type="button" className="sp-nav-item" onClick={onSwitchToPilot}>
             <span className="sp-nav-item-main">
               <Icon name="drone" size={17} />
               Open Pilot App
@@ -189,6 +197,15 @@ export function AdminPortal({
             <button
               type="button"
               className="sp-button sp-button-sm sp-button-ghost"
+              onClick={() => setNotifOpen(true)}
+              aria-label="Open notifications"
+            >
+              <Icon name="bell" size={15} />
+              Alerts{unreadNotifs > 0 ? ` (${unreadNotifs})` : ""}
+            </button>
+            <button
+              type="button"
+              className="sp-button sp-button-sm sp-button-ghost"
               onClick={onSwitchToPilot}
             >
               <Icon name="drone" size={15} />
@@ -217,6 +234,60 @@ export function AdminPortal({
           {activeModule === "settings" && <AdminSettings />}
         </main>
       </div>
+
+      <Drawer
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        eyebrow="Operations Feed"
+        title="Notifications Center"
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 12.5, opacity: 0.75 }}>
+            {unreadNotifs} unread · Booking, assignment, cancellation & completion updates
+          </span>
+          {unreadNotifs > 0 && (
+            <button
+              type="button"
+              className="sp-button sp-button-sm sp-button-ghost"
+              onClick={markAllNotificationsRead}
+            >
+              Mark All Read
+            </button>
+          )}
+        </div>
+
+        <div className="sp-list">
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              className="sp-list-row"
+              style={{
+                flexDirection: "column",
+                alignItems: "stretch",
+                borderLeft: n.read ? undefined : "4px solid var(--sp-cerulean)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                <strong>{n.title}</strong>
+                <StatusBadge status={n.category} />
+              </div>
+              <p style={{ fontSize: 13, opacity: 0.84 }}>{n.message}</p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontSize: 11.5, opacity: 0.65 }}>{n.timestamp}</span>
+                {!n.read && (
+                  <button
+                    type="button"
+                    className="sp-button sp-button-sm sp-button-ghost"
+                    onClick={() => markNotificationRead(n.id)}
+                  >
+                    Mark Read
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Drawer>
     </div>
   );
 }

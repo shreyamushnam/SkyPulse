@@ -10,7 +10,7 @@ const STATUS_TABS: ("All" | BookingStatus)[] = [
   "Pending",
   "Confirmed",
   "Assigned",
-  "In Flight",
+  "In Progress",
   "Completed",
   "Cancelled",
 ];
@@ -22,6 +22,10 @@ export function BookingManagement() {
     pilots,
     packages,
     createBooking,
+    approveBooking,
+    rejectBooking,
+    rescheduleBooking,
+    cancelBooking,
     updateBookingStatus,
     assignPilotToBooking,
     updateBookingNotes,
@@ -32,6 +36,9 @@ export function BookingManagement() {
   const [cityFilter, setCityFilter] = useState("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleSlot, setRescheduleSlot] = useState("");
+  const [actionReason, setActionReason] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
 
   // Create Booking form state
@@ -68,6 +75,9 @@ export function BookingManagement() {
   function openBooking(b: Booking) {
     setSelectedId(b.id);
     setNotesDraft(b.adminNotes);
+    setRescheduleDate(b.date);
+    setRescheduleSlot(b.timeSlot);
+    setActionReason("");
   }
 
   function handlePackageChange(nextPkgId: string) {
@@ -166,7 +176,7 @@ export function BookingManagement() {
                     <th>Package & Location</th>
                     <th>Date & Slot</th>
                     <th>Pilot</th>
-                    <th>Amount</th>
+                    <th>Payment</th>
                     <th>Status</th>
                     <th>Action</th>
                   </tr>
@@ -202,7 +212,10 @@ export function BookingManagement() {
                       </td>
                       <td>{b.pilotName || <span style={{ opacity: 0.55 }}>Unassigned</span>}</td>
                       <td>
-                        <strong>{formatINR(b.amount)}</strong>
+                        <div className="sp-cell-stack">
+                          <strong>{formatINR(b.amount)}</strong>
+                          <span>{b.paymentStatus}</span>
+                        </div>
                       </td>
                       <td>
                         <StatusBadge status={b.status} />
@@ -239,7 +252,7 @@ export function BookingManagement() {
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <strong>
-                      {formatINR(b.amount)} · {b.pilotName || "Unassigned"}
+                      {formatINR(b.amount)} ({b.paymentStatus}) · {b.pilotName || "Unassigned"}
                     </strong>
                     <button
                       type="button"
@@ -266,8 +279,8 @@ export function BookingManagement() {
           <>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <StatusBadge status={selected.status} />
-              <StatusBadge status={`Pilot Step: ${selected.missionStep}`} />
-              <StatusBadge status={selected.airspaceZone} />
+              <StatusBadge status={`Payment: ${selected.paymentStatus}`} />
+              <StatusBadge status={`Pilot: ${selected.missionStep}`} />
             </div>
 
             <div className="sp-detail-kv">
@@ -303,10 +316,35 @@ export function BookingManagement() {
               </div>
             </div>
 
+            {selected.rejectionReason && (
+              <div className="sp-error-banner">
+                <strong>Rejection / Cancellation Note:</strong> {selected.rejectionReason}
+              </div>
+            )}
+
             <div className="sp-card" style={{ padding: 15, gap: 10 }}>
               <strong style={{ fontSize: 13 }}>Shot Brief</strong>
               <p style={{ fontSize: 13, opacity: 0.85 }}>{selected.shotBrief}</p>
             </div>
+
+            {selected.status === "Pending" && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="sp-button sp-button-sm"
+                  onClick={() => approveBooking(selected.id)}
+                >
+                  Approve Booking
+                </button>
+                <button
+                  type="button"
+                  className="sp-button sp-button-sm sp-button-danger"
+                  onClick={() => rejectBooking(selected.id, actionReason)}
+                >
+                  Reject Booking
+                </button>
+              </div>
+            )}
 
             <label className="sp-field">
               Assign Certified Pilot
@@ -329,22 +367,57 @@ export function BookingManagement() {
                 value={selected.status}
                 onChange={(e) => updateBookingStatus(selected.id, e.target.value as BookingStatus)}
               >
-                {(["Pending", "Confirmed", "Assigned", "In Flight", "Completed", "Cancelled"] as BookingStatus[]).map(
-                  (st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  )
-                )}
+                {(
+                  [
+                    "Pending",
+                    "Confirmed",
+                    "Assigned",
+                    "In Progress",
+                    "Completed",
+                    "Cancelled",
+                  ] as BookingStatus[]
+                ).map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
               </select>
             </label>
+
+            <div className="sp-card" style={{ padding: 14, gap: 10 }}>
+              <strong style={{ fontSize: 13 }}>Reschedule Shoot Window</strong>
+              <div className="sp-form-grid-2">
+                <label className="sp-field">
+                  New Date
+                  <input
+                    type="date"
+                    value={rescheduleDate}
+                    onChange={(e) => setRescheduleDate(e.target.value)}
+                  />
+                </label>
+                <label className="sp-field">
+                  Time Window
+                  <input
+                    value={rescheduleSlot}
+                    onChange={(e) => setRescheduleSlot(e.target.value)}
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                className="sp-button sp-button-sm sp-button-ghost"
+                onClick={() => rescheduleBooking(selected.id, rescheduleDate, rescheduleSlot)}
+              >
+                Save Rescheduled Slot
+              </button>
+            </div>
 
             <label className="sp-field">
               Internal Dispatch Notes
               <textarea
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
-                rows={3}
+                rows={2}
               />
             </label>
             <button
@@ -354,6 +427,26 @@ export function BookingManagement() {
             >
               Save Dispatch Notes
             </button>
+
+            {selected.status !== "Cancelled" && selected.status !== "Completed" && (
+              <div className="sp-card" style={{ padding: 14, gap: 8 }}>
+                <label className="sp-field">
+                  Cancellation / Rejection Reason (Optional)
+                  <input
+                    placeholder="Reason for rejecting or cancelling..."
+                    value={actionReason}
+                    onChange={(e) => setActionReason(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="sp-button sp-button-sm sp-button-danger"
+                  onClick={() => cancelBooking(selected.id, actionReason)}
+                >
+                  Cancel Booking
+                </button>
+              </div>
+            )}
           </>
         )}
       </Drawer>

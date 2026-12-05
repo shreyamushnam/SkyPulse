@@ -10,25 +10,28 @@ export type AdminModule =
   | "analytics"
   | "settings";
 
-export type PilotModule = "dashboard" | "jobs" | "job-details" | "schedule" | "profile";
+export type PilotModule =
+  | "dashboard"
+  | "jobs"
+  | "job-details"
+  | "schedule"
+  | "earnings"
+  | "profile";
 
 export type BookingStatus =
   | "Pending"
   | "Confirmed"
   | "Assigned"
-  | "In Flight"
+  | "In Progress"
   | "Completed"
   | "Cancelled";
 
 export type PilotMissionStep =
-  | "Requested"
+  | "Assigned"
   | "Accepted"
-  | "En Route"
-  | "Pre-Flight"
-  | "In Flight"
-  | "Footage Uploaded"
+  | "In Progress"
   | "Completed"
-  | "Declined";
+  | "Cancelled";
 
 export type PilotAvailability = "Online" | "On Mission" | "Offline";
 export type PilotVerification = "Verified" | "Pending Review" | "Suspended";
@@ -40,6 +43,26 @@ export interface PreFlightCheckItem {
   id: string;
   label: string;
   checked: boolean;
+}
+
+export interface DeliverableFile {
+  id: string;
+  bookingId: string;
+  name: string;
+  kind: "Photo" | "Video" | "Project File";
+  sizeLabel: string;
+  uploadedAt: string;
+  url?: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  category: "booking" | "assignment" | "cancellation" | "completion";
+  title: string;
+  message: string;
+  bookingCode?: string;
+  timestamp: string;
+  read: boolean;
 }
 
 export interface Booking {
@@ -69,7 +92,10 @@ export interface Booking {
   airspaceZone: "Green Zone" | "Yellow Zone (ATC Cleared)" | "Event Temporary Permit";
   weatherNote: string;
   adminNotes: string;
+  rejectionReason?: string;
+  paymentStatus: PaymentStatus;
   deliverableUrl: string;
+  deliverables: DeliverableFile[];
   checklist: PreFlightCheckItem[];
   createdAt: string;
 }

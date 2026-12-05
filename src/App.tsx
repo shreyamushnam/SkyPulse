@@ -24,7 +24,14 @@ const ADMIN_MODULES: AdminModule[] = [
   "settings",
 ];
 
-const PILOT_MODULES: PilotModule[] = ["dashboard", "jobs", "job-details", "schedule", "profile"];
+const PILOT_MODULES: PilotModule[] = [
+  "dashboard",
+  "jobs",
+  "job-details",
+  "schedule",
+  "earnings",
+  "profile",
+];
 
 function parseHash(): RouteState {
   const hash = window.location.hash.replace(/^#\/?/, "");

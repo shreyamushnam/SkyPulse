@@ -19,7 +19,7 @@ export function StatusBadge({ status }: { status: string }) {
   ) {
     tone = "lime";
   } else if (
-    ["in flight", "on mission", "assigned", "pre-flight", "en route", "footage uploaded"].includes(
+    ["in progress", "in flight", "on mission", "assigned", "pre-flight", "en route", "footage uploaded"].includes(
       normalized
     )
   ) {

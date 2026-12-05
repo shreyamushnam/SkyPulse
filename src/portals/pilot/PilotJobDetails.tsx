@@ -1,18 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icons";
-import { EmptyState, StatusBadge } from "../../components/ui/SharedUI";
+import { EmptyState, Modal, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
-import type { Pilot, PilotMissionStep } from "../../types/skypulse";
+import type { DeliverableFile, Pilot, PilotMissionStep } from "../../types/skypulse";
 import { formatDateShort, formatINR } from "../../utils/format";
 
 const MISSION_STEPS: PilotMissionStep[] = [
+  "Assigned",
   "Accepted",
-  "En Route",
-  "Pre-Flight",
-  "In Flight",
-  "Footage Uploaded",
+  "In Progress",
   "Completed",
+  "Cancelled",
 ];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function PilotJobDetails({
   pilot,
@@ -31,12 +35,18 @@ export function PilotJobDetails({
     advanceMissionStep,
     toggleChecklistItem,
     submitDeliverable,
+    addDeliverableFile,
+    removeDeliverableFile,
     notify,
   } = useSkyPulse();
 
   const myJobs = bookings.filter((b) => b.pilotId === pilot.id);
   const job = myJobs.find((b) => b.id === bookingId) || myJobs[0] || null;
   const [deliverableInput, setDeliverableInput] = useState(job?.deliverableUrl || "");
+  const [uploadKind, setUploadKind] = useState<DeliverableFile["kind"]>("Photo");
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
 
   if (!job) {
     return (
@@ -57,11 +67,48 @@ export function PilotJobDetails({
 
   const currentIdx = MISSION_STEPS.indexOf(job.missionStep);
   const checkedCount = job.checklist.filter((c) => c.checked).length;
+  const mapsQuery = encodeURIComponent(`${job.venue}, ${job.city}`);
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
 
   function handleDeliverableSubmit(e: FormEvent) {
     e.preventDefault();
     if (!job || !deliverableInput.trim()) return;
     submitDeliverable(job.id, deliverableInput.trim());
+  }
+
+  function handleFileSelection(e: ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || !files.length || !job) return;
+    const selectedFiles = Array.from(files);
+
+    setUploadProgress(15);
+    window.setTimeout(() => setUploadProgress(65), 220);
+    window.setTimeout(() => {
+      selectedFiles.forEach((f) => {
+        const inferredKind: DeliverableFile["kind"] = f.type.startsWith("video/")
+          ? "Video"
+          : f.type.startsWith("image/")
+            ? "Photo"
+            : uploadKind;
+        addDeliverableFile(job.id, {
+          name: f.name,
+          kind: inferredKind,
+          sizeLabel: formatBytes(f.size),
+        });
+      });
+      setUploadProgress(100);
+      window.setTimeout(() => setUploadProgress(null), 500);
+    }, 500);
+
+    e.target.value = "";
+  }
+
+  function handleRejectSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!job || !rejectReason.trim()) return;
+    respondToJob(job.id, false, rejectReason.trim());
+    setRejectOpen(false);
+    setRejectReason("");
   }
 
   return (
@@ -104,11 +151,11 @@ export function PilotJobDetails({
             <span className="sp-pill sp-pill-powder">{job.code}</span>
             <h2 style={{ marginTop: 8, fontSize: 26 }}>{job.packageTitle}</h2>
             <p style={{ fontSize: 13.5, opacity: 0.78, marginTop: 4 }}>
-              {job.venue}, {job.city} · {job.coordinates}
+              {job.venue}, {job.city} · GPS {job.coordinates}
             </p>
           </div>
 
-          {job.missionStep === "Requested" && (
+          {job.missionStep === "Assigned" && (
             <div style={{ display: "flex", gap: 8 }}>
               <button type="button" className="sp-button" onClick={() => respondToJob(job.id, true)}>
                 Accept Mission
@@ -116,22 +163,31 @@ export function PilotJobDetails({
               <button
                 type="button"
                 className="sp-button sp-button-danger"
-                onClick={() => respondToJob(job.id, false)}
+                onClick={() => setRejectOpen(true)}
               >
-                Decline
+                Reject with Reason
               </button>
             </div>
           )}
         </div>
 
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10, opacity: 0.65 }}>
-            Mission Execution Stepper (Click step to update status)
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              marginBottom: 10,
+              opacity: 0.65,
+            }}
+          >
+            Job Status Tracking (Assigned → Accepted → In Progress → Completed / Cancelled)
           </div>
-          <div className="sp-stepper">
+          <div className="sp-stepper" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
             {MISSION_STEPS.map((step, idx) => {
               const isCurrent = job.missionStep === step;
-              const isDone = currentIdx > idx;
+              const isDone = step !== "Cancelled" && currentIdx > idx && job.missionStep !== "Cancelled";
               return (
                 <button
                   key={step}
@@ -151,7 +207,16 @@ export function PilotJobDetails({
       <div className="sp-grid-2">
         <section className="sp-card">
           <div className="sp-card-head">
-            <h3>Client & Site Briefing</h3>
+            <h3>Location, Navigation & Client Brief</h3>
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sp-button sp-button-sm sp-button-cerulean"
+            >
+              <Icon name="mapPin" size={14} />
+              Open in Maps
+            </a>
           </div>
 
           <div className="sp-detail-kv">
@@ -184,8 +249,9 @@ export function PilotJobDetails({
           </div>
 
           <div className="sp-card sp-card-powder" style={{ padding: 15, gap: 6 }}>
-            <strong style={{ fontSize: 13 }}>Director Shot List & Brief</strong>
+            <strong style={{ fontSize: 13 }}>Special Venue & Shot Instructions</strong>
             <p style={{ fontSize: 13.5 }}>{job.shotBrief}</p>
+            <p style={{ fontSize: 12, opacity: 0.78 }}>{job.adminNotes}</p>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -193,7 +259,7 @@ export function PilotJobDetails({
               type="button"
               className="sp-button sp-button-sm sp-button-dark"
               onClick={() =>
-                notify("Call Initiated", `Dialing client ${job.customerName} (${job.customerPhone})`, "info")
+                notify("Client Contact", `Contact ${job.customerName}: ${job.customerPhone}`, "info")
               }
             >
               <Icon name="phone" size={14} />
@@ -208,17 +274,14 @@ export function PilotJobDetails({
               Notify Dispatch
             </button>
           </div>
-        </section>
 
-        <section className="sp-card">
-          <div className="sp-card-head">
-            <h3>DGCA Pre-Flight Safety Checklist</h3>
-            <span className="sp-pill">
-              {checkedCount} / {job.checklist.length} Verified
-            </span>
-          </div>
-
-          <div className="sp-checklist">
+          <div className="sp-checklist" style={{ marginTop: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <strong style={{ fontSize: 13 }}>DGCA Pre-Flight Safety Checklist</strong>
+              <span className="sp-pill">
+                {checkedCount} / {job.checklist.length} Verified
+              </span>
+            </div>
             {job.checklist.map((item) => (
               <label key={item.id} className="sp-check-row">
                 <input
@@ -226,16 +289,96 @@ export function PilotJobDetails({
                   checked={item.checked}
                   onChange={() => toggleChecklistItem(job.id, item.id)}
                 />
-                <span style={{ textDecoration: item.checked ? "line-through" : "none", opacity: item.checked ? 0.68 : 1 }}>
+                <span
+                  style={{
+                    textDecoration: item.checked ? "line-through" : "none",
+                    opacity: item.checked ? 0.68 : 1,
+                  }}
+                >
                   {item.label}
                 </span>
               </label>
             ))}
           </div>
+        </section>
+
+        <section className="sp-card">
+          <div className="sp-card-head">
+            <div>
+              <h3>Deliverable Upload ({job.code})</h3>
+              <p style={{ fontSize: 12, opacity: 0.7 }}>
+                Attach drone photos, 4K videos & project files locally (pending backend storage API).
+              </p>
+            </div>
+          </div>
+
+          <div className="sp-form-grid-2">
+            <label className="sp-field">
+              Deliverable Type
+              <select
+                value={uploadKind}
+                onChange={(e) => setUploadKind(e.target.value as DeliverableFile["kind"])}
+              >
+                <option value="Photo">Drone Photographs (RAW / JPG)</option>
+                <option value="Video">Drone Videos (4K / ProRes)</option>
+                <option value="Project File">Project / Telemetry Files</option>
+              </select>
+            </label>
+            <label className="sp-field">
+              Select Files to Attach
+              <input
+                type="file"
+                multiple
+                accept="image/*,video/*,.zip,.csv,.srt,.dng"
+                onChange={handleFileSelection}
+                style={{ padding: 7 }}
+              />
+            </label>
+          </div>
+
+          {uploadProgress !== null && (
+            <div className="sp-bar-row">
+              <div className="sp-bar-meta">
+                <span>Attaching files to {job.code}…</span>
+                <strong>{uploadProgress}%</strong>
+              </div>
+              <div className="sp-bar-track">
+                <div className="sp-bar-fill" style={{ width: `${uploadProgress}%` }} />
+              </div>
+            </div>
+          )}
+
+          <div className="sp-list">
+            <strong style={{ fontSize: 13 }}>Uploaded Files ({job.deliverables.length})</strong>
+            {job.deliverables.length === 0 ? (
+              <div className="sp-list-row" style={{ fontSize: 12.5, opacity: 0.7 }}>
+                No deliverable files attached to {job.code} yet.
+              </div>
+            ) : (
+              job.deliverables.map((file) => (
+                <div key={file.id} className="sp-list-row">
+                  <div className="sp-cell-stack">
+                    <strong>{file.name}</strong>
+                    <span>
+                      {file.kind} · {file.sizeLabel} · Added {file.uploadedAt}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-icon-btn"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => removeDeliverableFile(job.id, file.id)}
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
 
           <form className="sp-form" onSubmit={handleDeliverableSubmit} style={{ marginTop: 6 }}>
             <label className="sp-field">
-              Deliverable Footage / Cloud Link
+              Cloud Drive / Delivery Folder Link
               <input
                 type="url"
                 placeholder="https://drive.skypulse.in/deliverables/..."
@@ -245,12 +388,41 @@ export function PilotJobDetails({
               />
             </label>
             <button type="submit" className="sp-button">
-              Submit Footage & Notify Ops
+              Save Delivery Link for {job.code}
               <Icon name="arrow" size={16} />
             </button>
           </form>
         </section>
       </div>
+
+      <Modal
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        eyebrow={job.code}
+        title="Reject Assignment"
+        width="sm"
+      >
+        <form className="sp-form" onSubmit={handleRejectSubmit}>
+          <label className="sp-field">
+            Reason for rejection
+            <textarea
+              required
+              rows={3}
+              placeholder="Explain why you cannot take this assignment..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+            />
+          </label>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <button type="button" className="sp-button sp-button-ghost" onClick={() => setRejectOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="sp-button sp-button-danger">
+              Submit Rejection
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }
