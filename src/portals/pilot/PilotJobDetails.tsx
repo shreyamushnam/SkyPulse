@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import heroPoster from "../../../assets/hero-poster.jpg";
 import { Icon } from "../../components/ui/Icons";
 import { EmptyState, Modal, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
@@ -45,6 +46,7 @@ export function PilotJobDetails({
   const [deliverableInput, setDeliverableInput] = useState(job?.deliverableUrl || "");
   const [uploadKind, setUploadKind] = useState<DeliverableFile["kind"]>("Photo");
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [previewFile, setPreviewFile] = useState<DeliverableFile | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
@@ -81,8 +83,8 @@ export function PilotJobDetails({
     if (!files || !files.length || !job) return;
     const selectedFiles = Array.from(files);
 
-    setUploadProgress(15);
-    window.setTimeout(() => setUploadProgress(65), 220);
+    setUploadProgress(20);
+    window.setTimeout(() => setUploadProgress(70), 200);
     window.setTimeout(() => {
       selectedFiles.forEach((f) => {
         const inferredKind: DeliverableFile["kind"] = f.type.startsWith("video/")
@@ -90,15 +92,21 @@ export function PilotJobDetails({
           : f.type.startsWith("image/")
             ? "Photo"
             : uploadKind;
+        const previewUrl =
+          f.type.startsWith("image/") || f.type.startsWith("video/")
+            ? URL.createObjectURL(f)
+            : undefined;
+
         addDeliverableFile(job.id, {
           name: f.name,
           kind: inferredKind,
           sizeLabel: formatBytes(f.size),
+          url: previewUrl,
         });
       });
       setUploadProgress(100);
-      window.setTimeout(() => setUploadProgress(null), 500);
-    }, 500);
+      window.setTimeout(() => setUploadProgress(null), 450);
+    }, 450);
 
     e.target.value = "";
   }
@@ -187,7 +195,8 @@ export function PilotJobDetails({
           <div className="sp-stepper" style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
             {MISSION_STEPS.map((step, idx) => {
               const isCurrent = job.missionStep === step;
-              const isDone = step !== "Cancelled" && currentIdx > idx && job.missionStep !== "Cancelled";
+              const isDone =
+                step !== "Cancelled" && currentIdx > idx && job.missionStep !== "Cancelled";
               return (
                 <button
                   key={step}
@@ -305,9 +314,9 @@ export function PilotJobDetails({
         <section className="sp-card">
           <div className="sp-card-head">
             <div>
-              <h3>Deliverable Upload ({job.code})</h3>
+              <h3>Deliverable Upload Previews ({job.code})</h3>
               <p style={{ fontSize: 12, opacity: 0.7 }}>
-                Attach drone photos, 4K videos & project files locally (pending backend storage API).
+                Select drone photos, 4K videos & project files for instant local upload preview.
               </p>
             </div>
           </div>
@@ -325,7 +334,7 @@ export function PilotJobDetails({
               </select>
             </label>
             <label className="sp-field">
-              Select Files to Attach
+              Select Files to Preview
               <input
                 type="file"
                 multiple
@@ -339,7 +348,7 @@ export function PilotJobDetails({
           {uploadProgress !== null && (
             <div className="sp-bar-row">
               <div className="sp-bar-meta">
-                <span>Attaching files to {job.code}…</span>
+                <span>Preparing local preview for {job.code}…</span>
                 <strong>{uploadProgress}%</strong>
               </div>
               <div className="sp-bar-track">
@@ -349,28 +358,66 @@ export function PilotJobDetails({
           )}
 
           <div className="sp-list">
-            <strong style={{ fontSize: 13 }}>Uploaded Files ({job.deliverables.length})</strong>
+            <strong style={{ fontSize: 13 }}>Uploaded File Previews ({job.deliverables.length})</strong>
             {job.deliverables.length === 0 ? (
               <div className="sp-list-row" style={{ fontSize: 12.5, opacity: 0.7 }}>
                 No deliverable files attached to {job.code} yet.
               </div>
             ) : (
               job.deliverables.map((file) => (
-                <div key={file.id} className="sp-list-row">
-                  <div className="sp-cell-stack">
-                    <strong>{file.name}</strong>
+                <div key={file.id} className="sp-list-row" style={{ gap: 10 }}>
+                  {file.url && file.kind === "Photo" ? (
+                    <img
+                      src={file.url}
+                      alt={file.name}
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 10,
+                        objectFit: "cover",
+                        flexShrink: 0,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 10,
+                        background: "var(--sp-powder)",
+                        display: "grid",
+                        placeItems: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Icon name={file.kind === "Video" ? "drone" : "clipboard"} size={18} />
+                    </div>
+                  )}
+                  <div className="sp-cell-stack" style={{ flex: 1, minWidth: 0 }}>
+                    <strong style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {file.name}
+                    </strong>
                     <span>
                       {file.kind} · {file.sizeLabel} · Added {file.uploadedAt}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className="sp-icon-btn"
-                    aria-label={`Remove ${file.name}`}
-                    onClick={() => removeDeliverableFile(job.id, file.id)}
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
+                  <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="sp-button sp-button-sm sp-button-ghost"
+                      onClick={() => setPreviewFile(file)}
+                    >
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      className="sp-icon-btn"
+                      aria-label={`Remove ${file.name}`}
+                      onClick={() => removeDeliverableFile(job.id, file.id)}
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -378,7 +425,7 @@ export function PilotJobDetails({
 
           <form className="sp-form" onSubmit={handleDeliverableSubmit} style={{ marginTop: 6 }}>
             <label className="sp-field">
-              Cloud Drive / Delivery Folder Link
+              Deliverable Reference / Folder Link
               <input
                 type="url"
                 placeholder="https://drive.skypulse.in/deliverables/..."
@@ -394,6 +441,68 @@ export function PilotJobDetails({
           </form>
         </section>
       </div>
+
+      <Modal
+        open={Boolean(previewFile)}
+        onClose={() => setPreviewFile(null)}
+        eyebrow={`${job.code} · ${previewFile?.kind || "File"}`}
+        title={previewFile?.name || "File Preview"}
+      >
+        {previewFile && (
+          <div style={{ display: "grid", gap: 14 }}>
+            {previewFile.url && previewFile.kind === "Photo" && (
+              <img
+                src={previewFile.url}
+                alt={previewFile.name}
+                style={{ width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 16, background: "#14223d" }}
+              />
+            )}
+            {previewFile.url && previewFile.kind === "Video" && (
+              <video
+                src={previewFile.url}
+                controls
+                style={{ width: "100%", maxHeight: 360, borderRadius: 16, background: "#14223d" }}
+              />
+            )}
+            {!previewFile.url && (
+              <div style={{ position: "relative", borderRadius: 16, overflow: "hidden" }}>
+                <img
+                  src={heroPoster}
+                  alt="Sample aerial frame preview"
+                  style={{ width: "100%", height: 220, objectFit: "cover" }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    background: "linear-gradient(0deg, rgba(20,34,61,0.85), transparent 60%)",
+                    display: "flex",
+                    alignItems: "flex-end",
+                    padding: 16,
+                    color: "#EDEEE8",
+                  }}
+                >
+                  <span>
+                    Demo deliverable preview · {previewFile.kind} ({previewFile.sizeLabel})
+                  </span>
+                </div>
+              </div>
+            )}
+            <div className="sp-detail-kv">
+              <div>
+                <span>Booking ID</span>
+                <strong>{job.code}</strong>
+              </div>
+              <div>
+                <span>File Size & Time</span>
+                <strong>
+                  {previewFile.sizeLabel} · {previewFile.uploadedAt}
+                </strong>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={rejectOpen}
