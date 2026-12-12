@@ -26,13 +26,20 @@ const REVENUE_SERIES: Record<"7D" | "30D" | "90D", ChartPoint[]> = {
     { label: "Sep", value: 290000 },
     { label: "Oct", value: 410000 },
     { label: "Nov", value: 535000 },
-    { label: "Dec (Proj)", value: 640000 },
+    { label: "Dec", value: 640000 },
   ],
 };
 
 export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) => void }) {
-  const { bookings, customers, pilots, payments, assignPilotToBooking, setPilotVerification } =
-    useSkyPulse();
+  const {
+    bookings,
+    customers,
+    pilots,
+    payments,
+    notifications,
+    assignPilotToBooking,
+    setPilotVerification,
+  } = useSkyPulse();
   const [range, setRange] = useState<"7D" | "30D" | "90D">("30D");
 
   const collectedRevenue = payments
@@ -60,48 +67,75 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
     .filter((b) => b.status === "In Progress" || b.status === "Assigned" || b.status === "Confirmed")
     .slice(0, 5);
   const recentBookings = bookings.slice(0, 4);
+  const recentActivity = notifications.slice(0, 5);
+
+  const statusBars = [
+    { label: "New (Pending)", count: newBookingsCount, tone: "" },
+    { label: "Confirmed / Active", count: confirmedCount, tone: "" },
+    { label: "Completed", count: completedCount, tone: "sp-bar-fill-lime" },
+    { label: "Cancelled", count: cancelledCount, tone: "" },
+  ];
+  const maxStatusCount = Math.max(...statusBars.map((s) => s.count), 1);
+
+  const serviceMixMap = new Map<string, number>();
+  bookings.forEach((b) => {
+    serviceMixMap.set(b.serviceCategory, (serviceMixMap.get(b.serviceCategory) || 0) + 1);
+  });
+  const serviceMix = Array.from(serviceMixMap.entries()).sort((a, b) => b[1] - a[1]);
+  const maxServiceMix = Math.max(...serviceMix.map(([, c]) => c), 1);
 
   return (
     <>
       <div className="sp-stats-grid">
         <StatCard
-          label="Revenue Collected"
+          label="Total Revenue"
           value={formatINR(collectedRevenue)}
-          hint={`Pending payments: ${formatINR(pendingPaymentsTotal)}`}
+          hint="Demo settled collections"
           icon="wallet"
           accent="cerulean"
         />
         <StatCard
+          label="Pending Payments"
+          value={formatINR(pendingPaymentsTotal)}
+          hint={`${payments.filter((p) => p.status !== "Paid" && p.status !== "Refunded").length} open invoices`}
+          icon="clock"
+          accent="powder"
+        />
+        <StatCard
           label="Total Bookings"
           value={bookings.length}
-          hint={`${newBookingsCount} new · ${confirmedCount} active · ${completedCount} done · ${cancelledCount} cancelled`}
+          hint={`${newBookingsCount} new · ${confirmedCount} confirmed · ${completedCount} completed`}
           icon="calendar"
-          accent="powder"
         />
         <StatCard
           label="Available Pilots"
           value={`${availablePilots.length} / ${pilots.length}`}
-          hint={`${verifiedPilots.length} DGCA verified partners`}
+          hint={`${verifiedPilots.length} DGCA verified · ${customers.length} total customers`}
           icon="pilot"
-        />
-        <StatCard
-          label="Total Customers"
-          value={customers.length}
-          hint={`${customers.filter((c) => c.vip).length} VIP accounts`}
-          icon="users"
         />
       </div>
 
+      {/* Booking Status Breakdown Strip (all 9 required overview metrics visible) */}
       <section className="sp-card" style={{ padding: "14px 20px" }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <StatusBadge status={`Total: ${bookings.length}`} />
             <StatusBadge status={`New: ${newBookingsCount}`} />
-            <StatusBadge status={`Confirmed / Active: ${confirmedCount}`} />
+            <StatusBadge status={`Confirmed: ${confirmedCount}`} />
             <StatusBadge status={`Completed: ${completedCount}`} />
             <StatusBadge status={`Cancelled: ${cancelledCount}`} />
           </div>
-          <span style={{ fontSize: 12, opacity: 0.72 }}>
-            Pending Receivables: <strong>{formatINR(pendingPaymentsTotal)}</strong>
+          <span style={{ fontSize: 12.5, opacity: 0.78 }}>
+            Total Customers: <strong>{customers.length}</strong> · Available Pilots:{" "}
+            <strong>{availablePilots.length}</strong>
           </span>
         </div>
       </section>
@@ -110,8 +144,8 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
         <section className="sp-card">
           <div className="sp-card-head">
             <div>
-              <span className="sp-pill sp-pill-powder">Revenue Telemetry</span>
-              <h2 style={{ marginTop: 6 }}>Booking & Revenue Trend</h2>
+              <span className="sp-pill sp-pill-powder">Monthly Revenue Chart</span>
+              <h2 style={{ marginTop: 6 }}>Revenue Trend ({range})</h2>
             </div>
             <div className="sp-tabs">
               {(["7D", "30D", "90D"] as const).map((period) => (
@@ -127,7 +161,7 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
             </div>
           </div>
 
-          <SvgTrendChart data={REVENUE_SERIES[range]} height={210} />
+          <SvgTrendChart data={REVENUE_SERIES[range]} height={200} />
 
           <div className="sp-toolbar" style={{ paddingTop: 4 }}>
             <span style={{ fontSize: 12.5, opacity: 0.72 }}>
@@ -136,9 +170,9 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
             <button
               type="button"
               className="sp-button sp-button-sm sp-button-ghost"
-              onClick={() => onNavigate("analytics")}
+              onClick={() => onNavigate("reports")}
             >
-              Open Full Analytics
+              Open Full Reports
               <Icon name="arrow" size={14} />
             </button>
           </div>
@@ -170,7 +204,11 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
           ) : (
             <div className="sp-list">
               {unassignedBookings.map((bkg) => (
-                <div key={bkg.id} className="sp-list-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+                <div
+                  key={bkg.id}
+                  className="sp-list-row"
+                  style={{ flexDirection: "column", alignItems: "stretch" }}
+                >
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                     <div className="sp-cell-stack">
                       <strong>
@@ -228,7 +266,60 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
         </section>
       </div>
 
+      {/* Booking Analytics Chart & Booking Status Overview */}
       <div className="sp-grid-2">
+        <section className="sp-card">
+          <div className="sp-card-head">
+            <div>
+              <span className="sp-pill sp-pill-powder">Booking Analytics Chart</span>
+              <h3 style={{ marginTop: 6 }}>Bookings by Service Category</h3>
+            </div>
+          </div>
+          <div className="sp-bar-list">
+            {serviceMix.map(([cat, count]) => (
+              <div key={cat} className="sp-bar-row">
+                <div className="sp-bar-meta">
+                  <span>{cat}</span>
+                  <strong>{count} bookings</strong>
+                </div>
+                <div className="sp-bar-track">
+                  <div
+                    className="sp-bar-fill"
+                    style={{ width: `${Math.round((count / maxServiceMix) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="sp-card">
+          <div className="sp-card-head">
+            <div>
+              <span className="sp-pill">Status Overview</span>
+              <h3 style={{ marginTop: 6 }}>Booking Lifecycle Distribution</h3>
+            </div>
+          </div>
+          <div className="sp-bar-list">
+            {statusBars.map((row) => (
+              <div key={row.label} className="sp-bar-row">
+                <div className="sp-bar-meta">
+                  <span>{row.label}</span>
+                  <strong>{row.count}</strong>
+                </div>
+                <div className="sp-bar-track">
+                  <div
+                    className={`sp-bar-fill ${row.tone}`}
+                    style={{ width: `${Math.round((row.count / maxStatusCount) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="sp-grid-3">
         <section className="sp-card">
           <div className="sp-card-head">
             <h3>Recent Bookings</h3>
@@ -287,6 +378,26 @@ export function AdminOverview({ onNavigate }: { onNavigate: (mod: AdminModule) =
                   </span>
                 </div>
                 <StatusBadge status={op.missionStep} />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="sp-card">
+          <div className="sp-card-head">
+            <h3>Recent Activity</h3>
+            <span className="sp-pill sp-pill-powder">Live Feed</span>
+          </div>
+          <div className="sp-list">
+            {recentActivity.map((act) => (
+              <div key={act.id} className="sp-list-row">
+                <div className="sp-cell-stack">
+                  <strong>{act.title}</strong>
+                  <span>{act.message}</span>
+                </div>
+                <span style={{ fontSize: 11, opacity: 0.65, whiteSpace: "nowrap" }}>
+                  {act.timestamp}
+                </span>
               </div>
             ))}
           </div>

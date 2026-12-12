@@ -1,79 +1,80 @@
 import { useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icons";
-import { Modal, StatusBadge } from "../../components/ui/SharedUI";
+import { EmptyState, Modal, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
-import type { ServicePackage } from "../../types/skypulse";
-import { formatINR } from "../../utils/format";
+import type { ServiceItem } from "../../types/skypulse";
 
 export function ServicesManagement() {
-  const { packages, savePackage, togglePackageActive, setFeaturedPackage } = useSkyPulse();
+  const { services, saveService, toggleServiceActive, deleteService } = useSkyPulse();
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
+  const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
+  const [confirmDelete, setConfirmDelete] = useState<ServiceItem | null>(null);
 
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState<ServicePackage["category"]>("Aerial Shoot");
-  const [priceLabel, setPriceLabel] = useState("₹10,000");
-  const [basePrice, setBasePrice] = useState(10000);
-  const [minHours, setMinHours] = useState(3);
-  const [extraHourRate, setExtraHourRate] = useState("₹2,500–₹3,000/hr");
-  const [caption, setCaption] = useState("");
-  const [featuresText, setFeaturesText] = useState("");
-  const [featured, setFeatured] = useState(false);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<ServiceItem["category"]>("Drone Shoot");
+  const [tagline, setTagline] = useState("");
+  const [description, setDescription] = useState("");
+  const [equipment, setEquipment] = useState("");
+  const [baseRateLabel, setBaseRateLabel] = useState("₹10,000");
+  const [deliverablesText, setDeliverablesText] = useState("");
   const [active, setActive] = useState(true);
 
-  const categories = ["All", "Aerial Shoot", "Light Show", "LED Advertising", "Add-on"];
-  const filtered = packages.filter(
-    (p) => categoryFilter === "All" || p.category === categoryFilter
-  );
+  const categories = ["All", "Drone Shoot", "Full Day Rental", "Drone Show", "LED Advertising"];
+
+  const filtered = services.filter((s) => {
+    const matchesCat = categoryFilter === "All" || s.category === categoryFilter;
+    const q = search.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      s.name.toLowerCase().includes(q) ||
+      s.tagline.toLowerCase().includes(q) ||
+      s.equipment.toLowerCase().includes(q);
+    return matchesCat && matchesQuery;
+  });
 
   function openNew() {
     setEditingId(undefined);
-    setTitle("");
-    setCategory("Aerial Shoot");
-    setPriceLabel("₹15,000");
-    setBasePrice(15000);
-    setMinHours(4);
-    setExtraHourRate("₹2,500/hr");
-    setCaption("");
-    setFeaturesText("DGCA-certified pilot\n4K 60fps stabilized footage");
-    setFeatured(false);
+    setName("");
+    setCategory("Drone Shoot");
+    setTagline("");
+    setDescription("");
+    setEquipment("DJI Mavic 3 Pro Cine");
+    setBaseRateLabel("₹10,000");
+    setDeliverablesText("4K 60fps stabilized cinema footage\nHigh-resolution aerial stills");
     setActive(true);
     setModalOpen(true);
   }
 
-  function openEdit(pkg: ServicePackage) {
-    setEditingId(pkg.id);
-    setTitle(pkg.title);
-    setCategory(pkg.category);
-    setPriceLabel(pkg.priceLabel);
-    setBasePrice(pkg.basePrice);
-    setMinHours(pkg.minHours);
-    setExtraHourRate(pkg.extraHourRate);
-    setCaption(pkg.caption);
-    setFeaturesText(pkg.features.join("\n"));
-    setFeatured(pkg.featured);
-    setActive(pkg.active);
+  function openEdit(service: ServiceItem) {
+    setEditingId(service.id);
+    setName(service.name);
+    setCategory(service.category);
+    setTagline(service.tagline);
+    setDescription(service.description);
+    setEquipment(service.equipment);
+    setBaseRateLabel(service.baseRateLabel);
+    setDeliverablesText(service.deliverables.join("\n"));
+    setActive(service.active);
     setModalOpen(true);
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
-    savePackage(
+    if (!name.trim()) return;
+    saveService(
       {
-        title: title.trim(),
+        name: name.trim(),
         category,
-        priceLabel: priceLabel.trim(),
-        basePrice,
-        minHours,
-        extraHourRate: extraHourRate.trim(),
-        caption: caption.trim(),
-        features: featuresText
+        tagline: tagline.trim() || "SkyPulse aerial service",
+        description: description.trim() || "Professional aerial operations & deliverables.",
+        equipment: equipment.trim() || "DJI Enterprise / Cinema Fleet",
+        baseRateLabel: baseRateLabel.trim() || "Custom Quote",
+        deliverables: deliverablesText
           .split("\n")
           .map((line) => line.trim())
           .filter(Boolean),
-        featured,
         active,
       },
       editingId
@@ -83,222 +84,246 @@ export function ServicesManagement() {
 
   return (
     <>
-      <section className="sp-card sp-card-powder">
+      <section className="sp-card">
         <div className="sp-toolbar">
-          <div className="sp-tabs">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                className={`sp-tab ${categoryFilter === cat ? "active" : ""}`}
-                onClick={() => setCategoryFilter(cat)}
-              >
-                {cat}
-              </button>
-            ))}
+          <div className="sp-toolbar-group">
+            <div className="sp-search-box">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                placeholder="Search service name, tagline or aircraft..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
           <button type="button" className="sp-button" onClick={openNew}>
             <Icon name="plus" size={16} />
-            New Package
+            Add Service
           </button>
         </div>
 
-        <div className="sp-grid-3">
-          {filtered.map((pkg) => (
-            <article
-              key={pkg.id}
-              className="sp-card"
-              style={{
-                background: pkg.featured ? "#ffffff" : "#fafaf6",
-                border: pkg.featured ? "2px solid var(--sp-lime)" : "1px solid var(--sp-border)",
-                opacity: pkg.active ? 1 : 0.65,
-              }}
+        <div className="sp-tabs">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`sp-tab ${categoryFilter === cat ? "active" : ""}`}
+              onClick={() => setCategoryFilter(cat)}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <span className="sp-pill sp-pill-powder">{pkg.category}</span>
-                {pkg.featured ? (
-                  <span className="sp-pill">Featured Package</span>
-                ) : (
-                  <StatusBadge status={pkg.active ? "Active" : "Offline"} />
-                )}
-              </div>
+              {cat}
+            </button>
+          ))}
+        </div>
 
-              <div>
-                <h3 style={{ fontSize: 18 }}>{pkg.title}</h3>
-                <div
-                  style={{
-                    fontFamily: "var(--sp-heading)",
-                    fontSize: 30,
-                    fontWeight: 700,
-                    letterSpacing: "-0.04em",
-                    marginTop: 6,
-                  }}
-                >
-                  {pkg.priceLabel}
-                </div>
-                <p style={{ fontSize: 13, opacity: 0.75, marginTop: 4 }}>{pkg.caption}</p>
-              </div>
-
-              <div style={{ fontSize: 12, opacity: 0.8 }}>
-                Min Duration: <strong>{pkg.minHours} hrs</strong> · Extra: <strong>{pkg.extraHourRate}</strong>
-              </div>
-
-              <ul className="sp-portal-features" style={{ margin: 0 }}>
-                {pkg.features.map((feat) => (
-                  <li key={feat} style={{ fontSize: 12.5 }}>
-                    <span className="sp-check-circle">
-                      <Icon name="check" size={11} />
-                    </span>
-                    {feat}
-                  </li>
-                ))}
-              </ul>
-
-              <div
+        {filtered.length === 0 ? (
+          <EmptyState
+            icon="drone"
+            title="No services match your filter"
+            description="Adjust the category tab or search keyword."
+          />
+        ) : (
+          <div className="sp-grid-2">
+            {filtered.map((srv) => (
+              <article
+                key={srv.id}
+                className="sp-card"
                 style={{
-                  marginTop: "auto",
-                  paddingTop: 10,
-                  borderTop: "1px solid var(--sp-border)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
-                  flexWrap: "wrap",
+                  background: "#fafaf6",
+                  opacity: srv.active ? 1 : 0.65,
                 }}
               >
-                <span style={{ fontSize: 12, opacity: 0.7 }}>
-                  {pkg.bookingsCount} bookings ({formatINR(pkg.basePrice)} base)
-                </span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  {!pkg.featured && (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <span className="sp-pill sp-pill-powder">{srv.category}</span>
+                  <StatusBadge status={srv.active ? "Active" : "Offline"} />
+                </div>
+
+                <div>
+                  <h3 style={{ fontSize: 20 }}>{srv.name}</h3>
+                  <p style={{ fontSize: 13.5, fontWeight: 500, color: "var(--sp-cerulean)", marginTop: 4 }}>
+                    {srv.tagline}
+                  </p>
+                  <p style={{ fontSize: 13, opacity: 0.8, marginTop: 8 }}>{srv.description}</p>
+                </div>
+
+                <div className="sp-detail-kv">
+                  <div>
+                    <span>Rate Reference</span>
+                    <strong>{srv.baseRateLabel}</strong>
+                  </div>
+                  <div>
+                    <span>Primary Fleet</span>
+                    <strong>{srv.equipment}</strong>
+                  </div>
+                </div>
+
+                <ul className="sp-portal-features" style={{ margin: 0 }}>
+                  {srv.deliverables.map((del) => (
+                    <li key={del} style={{ fontSize: 12.5 }}>
+                      <span className="sp-check-circle">
+                        <Icon name="check" size={11} />
+                      </span>
+                      {del}
+                    </li>
+                  ))}
+                </ul>
+
+                <div
+                  style={{
+                    marginTop: "auto",
+                    paddingTop: 10,
+                    borderTop: "1px solid var(--sp-border)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span style={{ fontSize: 12, opacity: 0.7 }}>
+                    {srv.bookingsCount} completed / booked shoots
+                  </span>
+                  <div style={{ display: "flex", gap: 6 }}>
                     <button
                       type="button"
                       className="sp-button sp-button-sm sp-button-ghost"
-                      onClick={() => setFeaturedPackage(pkg.id)}
+                      onClick={() => toggleServiceActive(srv.id)}
                     >
-                      Feature
+                      {srv.active ? "Deactivate" : "Activate"}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="sp-button sp-button-sm sp-button-ghost"
-                    onClick={() => togglePackageActive(pkg.id)}
-                  >
-                    {pkg.active ? "Pause" : "Activate"}
-                  </button>
-                  <button
-                    type="button"
-                    className="sp-button sp-button-sm sp-button-dark"
-                    onClick={() => openEdit(pkg)}
-                  >
-                    <Icon name="edit" size={13} />
-                    Edit
-                  </button>
+                    <button
+                      type="button"
+                      className="sp-button sp-button-sm sp-button-dark"
+                      onClick={() => openEdit(srv)}
+                    >
+                      <Icon name="edit" size={13} />
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="sp-button sp-button-sm sp-button-danger"
+                      onClick={() => setConfirmDelete(srv)}
+                      aria-label={`Delete ${srv.name}`}
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        eyebrow="Catalog Editor"
-        title={editingId ? "Edit Service Package" : "Create Service Package"}
+        eyebrow="Service Catalog"
+        title={editingId ? "Edit Service Information" : "Add Aerial Service"}
       >
         <form className="sp-form" onSubmit={handleSubmit}>
           <div className="sp-form-grid-2">
             <label className="sp-field">
-              Package Title
-              <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+              Service Name
+              <input value={name} onChange={(e) => setName(e.target.value)} required />
             </label>
             <label className="sp-field">
               Category
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as ServicePackage["category"])}
+                onChange={(e) => setCategory(e.target.value as ServiceItem["category"])}
               >
-                <option value="Aerial Shoot">Aerial Shoot</option>
-                <option value="Light Show">Light Show</option>
+                <option value="Drone Shoot">Drone Shoot</option>
+                <option value="Full Day Rental">Full Day Rental</option>
+                <option value="Drone Show">Drone Show</option>
                 <option value="LED Advertising">LED Advertising</option>
-                <option value="Add-on">Add-on</option>
               </select>
             </label>
           </div>
 
+          <label className="sp-field">
+            Tagline
+            <input value={tagline} onChange={(e) => setTagline(e.target.value)} required />
+          </label>
+
+          <label className="sp-field">
+            Description
+            <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+
           <div className="sp-form-grid-2">
             <label className="sp-field">
-              Display Price Label
-              <input value={priceLabel} onChange={(e) => setPriceLabel(e.target.value)} required />
+              Equipment / Fleet
+              <input value={equipment} onChange={(e) => setEquipment(e.target.value)} required />
             </label>
             <label className="sp-field">
-              Base Estimate (₹)
+              Rate Reference Label
               <input
-                type="number"
-                min={1000}
-                step={500}
-                value={basePrice}
-                onChange={(e) => setBasePrice(Number(e.target.value) || 0)}
+                value={baseRateLabel}
+                onChange={(e) => setBaseRateLabel(e.target.value)}
                 required
               />
             </label>
           </div>
 
-          <div className="sp-form-grid-2">
-            <label className="sp-field">
-              Minimum Hours
-              <input
-                type="number"
-                min={1}
-                value={minHours}
-                onChange={(e) => setMinHours(Number(e.target.value) || 1)}
-              />
-            </label>
-            <label className="sp-field">
-              Extra Hour Rate
-              <input value={extraHourRate} onChange={(e) => setExtraHourRate(e.target.value)} />
-            </label>
-          </div>
-
           <label className="sp-field">
-            Short Caption
-            <input value={caption} onChange={(e) => setCaption(e.target.value)} required />
-          </label>
-
-          <label className="sp-field">
-            Package Features (one per line)
+            Key Deliverables (one per line)
             <textarea
-              rows={4}
-              value={featuresText}
-              onChange={(e) => setFeaturesText(e.target.value)}
+              rows={3}
+              value={deliverablesText}
+              onChange={(e) => setDeliverablesText(e.target.value)}
             />
           </label>
 
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={featured}
-                onChange={(e) => setFeatured(e.target.checked)}
-              />
-              Mark as Featured Package
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
-              <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              Active in Booking Catalog
-            </label>
-          </div>
+          <label className="sp-check-row">
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            Active service in demo operations catalog
+          </label>
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
             <button type="button" className="sp-button sp-button-ghost" onClick={() => setModalOpen(false)}>
               Cancel
             </button>
             <button type="submit" className="sp-button">
-              Save Package
+              Save Service
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        eyebrow="Confirm Deletion"
+        title="Remove Service?"
+        width="sm"
+      >
+        {confirmDelete && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <p style={{ fontSize: 14 }}>
+              Delete <strong>{confirmDelete.name}</strong> from the demo services catalog?
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                type="button"
+                className="sp-button sp-button-ghost"
+                onClick={() => setConfirmDelete(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="sp-button sp-button-danger"
+                onClick={() => {
+                  deleteService(confirmDelete.id);
+                  setConfirmDelete(null);
+                }}
+              >
+                Delete Service
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

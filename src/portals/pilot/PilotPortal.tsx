@@ -20,7 +20,9 @@ interface PilotPortalProps {
   onSwitchToAdmin: () => void;
 }
 
-const MODULE_META: Record<PilotModule, { title: string; subtitle: string; icon: IconName }> = {
+type CanonicalPilotModule = Exclude<PilotModule, "login">;
+
+const MODULE_META: Record<CanonicalPilotModule, { title: string; subtitle: string; icon: IconName }> = {
   dashboard: {
     title: "Pilot Cockpit",
     subtitle: "Live dispatch status, today's shoots & airspace weather",
@@ -64,14 +66,22 @@ export function PilotPortal({
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
   if (!activePilot) {
-    return <PilotLogin onBackToLauncher={onBackToLauncher} onSwitchToAdmin={onSwitchToAdmin} />;
+    return (
+      <PilotLogin
+        onBackToLauncher={onBackToLauncher}
+        onSwitchToAdmin={onSwitchToAdmin}
+        onLoginSuccess={() => onNavigateModule("dashboard")}
+      />
+    );
   }
 
+  const canonicalModule: CanonicalPilotModule =
+    activeModule === "login" ? "dashboard" : activeModule;
   const pilotJobs = bookings.filter((b) => b.pilotId === activePilot.id);
   const requestCount = pilotJobs.filter((b) => b.missionStep === "Assigned").length;
-  const meta = MODULE_META[activeModule];
+  const meta = MODULE_META[canonicalModule];
 
-  const navItems: { id: PilotModule; label: string; count?: number }[] = [
+  const navItems: { id: CanonicalPilotModule; label: string; count?: number }[] = [
     { id: "dashboard", label: "Dashboard" },
     { id: "jobs", label: "Assigned Jobs", count: requestCount || undefined },
     { id: "job-details", label: "Job Details" },
@@ -81,8 +91,13 @@ export function PilotPortal({
   ];
 
   function selectModule(mod: PilotModule) {
-    onNavigateModule(mod);
+    onNavigateModule(mod === "login" ? "dashboard" : mod);
     setSidebarOpen(false);
+  }
+
+  function handleLogout() {
+    logoutPilot();
+    onNavigateModule("login");
   }
 
   function openJob(bookingId: string) {
@@ -123,7 +138,7 @@ export function PilotPortal({
             <button
               key={item.id}
               type="button"
-              className={`sp-nav-item ${activeModule === item.id ? "active" : ""}`}
+              className={`sp-nav-item ${canonicalModule === item.id ? "active" : ""}`}
               onClick={() => selectModule(item.id)}
             >
               <span className="sp-nav-item-main">
@@ -136,6 +151,12 @@ export function PilotPortal({
         </nav>
 
         <div className="sp-sidebar-foot">
+          <button type="button" className="sp-nav-item" onClick={onBackToLauncher}>
+            <span className="sp-nav-item-main">
+              <Icon name="diagonal" size={17} />
+              Customer Website
+            </span>
+          </button>
           <button type="button" className="sp-nav-item" onClick={onSwitchToAdmin}>
             <span className="sp-nav-item-main">
               <Icon name="sliders" size={17} />
@@ -143,7 +164,7 @@ export function PilotPortal({
             </span>
             <Icon name="diagonal" size={14} />
           </button>
-          <button type="button" className="sp-nav-item" onClick={logoutPilot}>
+          <button type="button" className="sp-nav-item" onClick={handleLogout}>
             <span className="sp-nav-item-main">
               <Icon name="logout" size={17} />
               Sign Out
@@ -184,11 +205,11 @@ export function PilotPortal({
         </header>
 
         <main className="sp-workspace">
-          {activeModule === "dashboard" && (
+          {canonicalModule === "dashboard" && (
             <PilotDashboard pilot={activePilot} onNavigate={selectModule} onOpenJob={openJob} />
           )}
-          {activeModule === "jobs" && <PilotJobs pilot={activePilot} onOpenJob={openJob} />}
-          {activeModule === "job-details" && (
+          {canonicalModule === "jobs" && <PilotJobs pilot={activePilot} onOpenJob={openJob} />}
+          {canonicalModule === "job-details" && (
             <PilotJobDetails
               pilot={activePilot}
               bookingId={selectedJobId}
@@ -196,21 +217,21 @@ export function PilotPortal({
               onBackToJobs={() => selectModule("jobs")}
             />
           )}
-          {activeModule === "schedule" && (
+          {canonicalModule === "schedule" && (
             <PilotSchedule pilot={activePilot} onOpenJob={openJob} />
           )}
-          {activeModule === "earnings" && (
+          {canonicalModule === "earnings" && (
             <PilotEarnings pilot={activePilot} onOpenJob={openJob} />
           )}
-          {activeModule === "profile" && <PilotProfile pilot={activePilot} />}
+          {canonicalModule === "profile" && <PilotProfile pilot={activePilot} />}
         </main>
 
         <nav className="sp-pilot-bottom-nav" aria-label="Mobile quick navigation">
-          {(["dashboard", "jobs", "schedule", "earnings"] as PilotModule[]).map((mod) => (
+          {(["dashboard", "jobs", "schedule", "earnings"] as CanonicalPilotModule[]).map((mod) => (
             <button
               key={mod}
               type="button"
-              className={activeModule === mod ? "active" : ""}
+              className={canonicalModule === mod ? "active" : ""}
               onClick={() => selectModule(mod)}
             >
               <Icon name={MODULE_META[mod].icon} size={18} />

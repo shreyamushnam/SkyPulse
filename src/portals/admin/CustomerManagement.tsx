@@ -8,12 +8,18 @@ import { formatDateShort, formatINR, getInitials } from "../../utils/format";
 const SEGMENTS: ("All" | CustomerSegment)[] = ["All", "Wedding", "Corporate", "Real Estate", "Agency"];
 
 export function CustomerManagement() {
-  const { customers, bookings, addCustomer, updateCustomer } = useSkyPulse();
+  const { customers, bookings, addCustomer, updateCustomer, deleteCustomer } = useSkyPulse();
   const [search, setSearch] = useState("");
   const [segment, setSegment] = useState<"All" | CustomerSegment>("All");
   const [vipOnly, setVipOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editCompany, setEditCompany] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editSegment, setEditSegment] = useState<CustomerSegment>("Corporate");
+  const [confirmDelete, setConfirmDelete] = useState<Customer | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   // Add Customer form
@@ -41,10 +47,22 @@ export function CustomerManagement() {
 
   const selected = customers.find((c) => c.id === selectedId) || null;
   const customerBookings = selected ? bookings.filter((b) => b.customerId === selected.id) : [];
+  const completedCount = customerBookings.filter((b) => b.status === "Completed").length;
+  const avgSpend = customerBookings.length
+    ? Math.round(customerBookings.reduce((sum, b) => sum + b.amount, 0) / customerBookings.length)
+    : 0;
+  const latestShoot = customerBookings.length
+    ? [...customerBookings].sort((a, b) => b.date.localeCompare(a.date))[0].date
+    : "";
 
   function openCustomer(c: Customer) {
     setSelectedId(c.id);
     setNotesDraft(c.notes);
+    setEditName(c.name);
+    setEditCompany(c.company);
+    setEditPhone(c.phone);
+    setEditCity(c.city);
+    setEditSegment(c.segment);
   }
 
   function handleAddSubmit(e: FormEvent) {
@@ -244,23 +262,89 @@ export function CustomerManagement() {
                   {formatINR(selected.totalSpend)} ({selected.totalBookings} shoots)
                 </strong>
               </div>
+              <div>
+                <span>Completed Shoots</span>
+                <strong>{completedCount} completed</strong>
+              </div>
+              <div>
+                <span>Avg Order Value</span>
+                <strong>{avgSpend > 0 ? formatINR(avgSpend) : "—"}</strong>
+              </div>
+              <div>
+                <span>Last Shoot Date</span>
+                <strong>{latestShoot ? formatDateShort(latestShoot) : "No shoots yet"}</strong>
+              </div>
             </div>
 
-            <label className="sp-field">
-              Account Preferences & Notes
-              <textarea
-                value={notesDraft}
-                onChange={(e) => setNotesDraft(e.target.value)}
-                rows={3}
-              />
-            </label>
-            <button
-              type="button"
-              className="sp-button sp-button-dark"
-              onClick={() => updateCustomer(selected.id, { notes: notesDraft })}
+            <form
+              className="sp-card"
+              style={{ padding: 15, gap: 10 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!editName.trim()) return;
+                updateCustomer(selected.id, {
+                  name: editName.trim(),
+                  company: editCompany.trim() || "Independent Client",
+                  phone: editPhone.trim(),
+                  city: editCity.trim(),
+                  segment: editSegment,
+                  notes: notesDraft,
+                });
+              }}
             >
-              Save Client Notes
-            </button>
+              <strong style={{ fontSize: 13 }}>Edit Customer Profile & Notes</strong>
+              <div className="sp-form-grid-2">
+                <label className="sp-field">
+                  Full Name
+                  <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+                </label>
+                <label className="sp-field">
+                  Company / Studio
+                  <input value={editCompany} onChange={(e) => setEditCompany(e.target.value)} />
+                </label>
+                <label className="sp-field">
+                  Phone
+                  <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+                </label>
+                <label className="sp-field">
+                  City
+                  <input value={editCity} onChange={(e) => setEditCity(e.target.value)} required />
+                </label>
+              </div>
+              <label className="sp-field">
+                Segment
+                <select
+                  value={editSegment}
+                  onChange={(e) => setEditSegment(e.target.value as CustomerSegment)}
+                >
+                  <option value="Corporate">Corporate</option>
+                  <option value="Wedding">Wedding</option>
+                  <option value="Real Estate">Real Estate</option>
+                  <option value="Agency">Agency</option>
+                </select>
+              </label>
+              <label className="sp-field">
+                Account Preferences & Notes
+                <textarea
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  rows={2}
+                />
+              </label>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="sp-button sp-button-sm sp-button-danger"
+                  onClick={() => setConfirmDelete(selected)}
+                >
+                  <Icon name="trash" size={14} />
+                  Delete Customer
+                </button>
+                <button type="submit" className="sp-button sp-button-sm sp-button-dark">
+                  Save Changes
+                </button>
+              </div>
+            </form>
 
             <div className="sp-list">
               <strong style={{ fontSize: 13 }}>Booking History ({customerBookings.length})</strong>
@@ -352,6 +436,43 @@ export function CustomerManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        eyebrow="Client Directory"
+        title="Delete Demo Customer?"
+        width="sm"
+      >
+        {confirmDelete && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <p style={{ fontSize: 13.5 }}>
+              Remove <strong>{confirmDelete.name}</strong> ({confirmDelete.company}) from the demo customer
+              directory?
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                type="button"
+                className="sp-button sp-button-ghost sp-button-sm"
+                onClick={() => setConfirmDelete(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="sp-button sp-button-danger sp-button-sm"
+                onClick={() => {
+                  deleteCustomer(confirmDelete.id);
+                  if (selectedId === confirmDelete.id) setSelectedId(null);
+                  setConfirmDelete(null);
+                }}
+              >
+                Delete Customer
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

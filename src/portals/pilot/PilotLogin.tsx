@@ -7,9 +7,14 @@ import { useSkyPulse } from "../../context/SkyPulseContext";
 interface PilotLoginProps {
   onBackToLauncher: () => void;
   onSwitchToAdmin: () => void;
+  onLoginSuccess?: () => void;
 }
 
-export function PilotLogin({ onBackToLauncher, onSwitchToAdmin }: PilotLoginProps) {
+export function PilotLogin({
+  onBackToLauncher,
+  onSwitchToAdmin,
+  onLoginSuccess,
+}: PilotLoginProps) {
   const { pilots, loginPilot } = useSkyPulse();
   const [selectedPilotId, setSelectedPilotId] = useState(pilots[0]?.id || "pil-1");
   const [email, setEmail] = useState("");
@@ -24,6 +29,7 @@ export function PilotLogin({ onBackToLauncher, onSwitchToAdmin }: PilotLoginProp
       setError(res.error || "Unable to sign in.");
     } else {
       setError("");
+      onLoginSuccess?.();
     }
   }
 
@@ -74,7 +80,7 @@ export function PilotLogin({ onBackToLauncher, onSwitchToAdmin }: PilotLoginProp
           <div className="sp-card-head">
             <span className="sp-pill">Pilot Partner App</span>
             <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={onBackToLauncher}>
-              All Portals
+              Customer Website
             </button>
           </div>
 

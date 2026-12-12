@@ -8,6 +8,7 @@ import {
   INITIAL_PACKAGES,
   INITIAL_PAYMENTS,
   INITIAL_PILOTS,
+  INITIAL_SERVICES,
 } from "../data/mockData";
 import {
   loadSnapshot,
@@ -28,6 +29,7 @@ import type {
   PilotAvailability,
   PilotMissionStep,
   PilotVerification,
+  ServiceItem,
   ServicePackage,
 } from "../types/skypulse";
 
@@ -44,10 +46,12 @@ const DEFAULT_STATE: SkyPulsePersistedSnapshot = {
   bookings: INITIAL_BOOKINGS,
   customers: INITIAL_CUSTOMERS,
   pilots: INITIAL_PILOTS,
+  services: INITIAL_SERVICES,
   packages: INITIAL_PACKAGES,
   payments: INITIAL_PAYMENTS,
   notifications: INITIAL_NOTIFICATIONS,
   adminProfile: INITIAL_ADMIN_PROFILE,
+  demoAdminPassword: "skypulse2026",
   adminAuthenticated: false,
   activePilotId: null,
 };
@@ -59,10 +63,12 @@ function loadInitialState(): SkyPulsePersistedSnapshot {
     bookings: parsed.bookings ?? INITIAL_BOOKINGS,
     customers: parsed.customers ?? INITIAL_CUSTOMERS,
     pilots: parsed.pilots ?? INITIAL_PILOTS,
+    services: parsed.services ?? INITIAL_SERVICES,
     packages: parsed.packages ?? INITIAL_PACKAGES,
     payments: parsed.payments ?? INITIAL_PAYMENTS,
     notifications: parsed.notifications ?? INITIAL_NOTIFICATIONS,
-    adminProfile: parsed.adminProfile ?? INITIAL_ADMIN_PROFILE,
+    adminProfile: { ...INITIAL_ADMIN_PROFILE, ...(parsed.adminProfile ?? {}) },
+    demoAdminPassword: parsed.demoAdminPassword ?? "skypulse2026",
     adminAuthenticated: Boolean(parsed.adminAuthenticated),
     activePilotId: parsed.activePilotId ?? null,
   };
@@ -86,10 +92,12 @@ interface SkyPulseContextValue {
   bookings: Booking[];
   customers: Customer[];
   pilots: Pilot[];
+  services: ServiceItem[];
   packages: ServicePackage[];
   payments: PaymentRecord[];
   notifications: NotificationItem[];
   adminProfile: AdminProfile;
+  demoAdminPassword: string;
   adminAuthenticated: boolean;
   activePilot: Pilot | null;
   toasts: ToastMessage[];
@@ -99,6 +107,7 @@ interface SkyPulseContextValue {
   // Auth
   loginAdmin: (email: string, password: string) => { ok: boolean; error?: string };
   logoutAdmin: () => void;
+  rotateAdminPassword: (nextPassword: string) => void;
   loginPilot: (email: string, password: string, preferredPilotId?: string) => { ok: boolean; error?: string };
   logoutPilot: () => void;
 
@@ -127,21 +136,35 @@ interface SkyPulseContextValue {
   // Customers
   addCustomer: (customer: Omit<Customer, "id" | "totalBookings" | "totalSpend" | "joinedDate">) => void;
   updateCustomer: (customerId: string, patch: Partial<Customer>) => void;
+  deleteCustomer: (customerId: string) => void;
 
   // Pilots
   addPilot: (pilot: Omit<Pilot, "id" | "rating" | "completedJobs" | "flightHours" | "monthlyEarnings" | "reviews" | "blockedDates">) => void;
   updatePilot: (pilotId: string, patch: Partial<Pilot>) => void;
+  deletePilot: (pilotId: string) => void;
   setPilotVerification: (pilotId: string, verification: PilotVerification) => void;
   setPilotAvailability: (pilotId: string, availability: PilotAvailability) => void;
   togglePilotBlockedDate: (pilotId: string, isoDate: string) => void;
+
+  // Services
+  saveService: (service: Omit<ServiceItem, "id" | "bookingsCount">, existingId?: string) => void;
+  toggleServiceActive: (serviceId: string) => void;
+  deleteService: (serviceId: string) => void;
 
   // Packages
   savePackage: (pkg: Omit<ServicePackage, "id" | "bookingsCount">, existingId?: string) => void;
   togglePackageActive: (packageId: string) => void;
   setFeaturedPackage: (packageId: string) => void;
+  deletePackage: (packageId: string) => void;
 
   // Payments
   updatePaymentStatus: (paymentId: string, status: PaymentStatus, method?: PaymentMethod) => void;
+  createDemoPayment: (input: {
+    bookingId: string;
+    method: PaymentMethod;
+    referenceId: string;
+    status: PaymentStatus;
+  }) => void;
 
   // Admin Settings & Reset
   updateAdminProfile: (patch: Partial<AdminProfile>) => void;
@@ -188,14 +211,25 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
   }
 
   function loginAdmin(email: string, password: string) {
-    if (!email.trim() || !password.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password.trim()) {
       return { ok: false, error: "Enter both email address and password." };
     }
-    if (!email.includes("@")) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { ok: false, error: "Enter a valid SkyPulse operator email." };
     }
-    if (password.length < 4) {
-      return { ok: false, error: "Password must be at least 4 characters." };
+    if (password.length < 6) {
+      return { ok: false, error: "Password must be at least 6 characters." };
+    }
+    if (
+      cleanEmail.toLowerCase() === state.adminProfile.email.toLowerCase() &&
+      password !== state.demoAdminPassword &&
+      password !== "skypulse2026"
+    ) {
+      return {
+        ok: false,
+        error: `Incorrect demo password. Use "${state.demoAdminPassword}" or click Fill Demo Credentials.`,
+      };
     }
     setState((prev) => ({ ...prev, adminAuthenticated: true }));
     notify("Welcome back to SkyPulse Ops", `Signed in as ${state.adminProfile.name}`);
@@ -205,6 +239,11 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
   function logoutAdmin() {
     setState((prev) => ({ ...prev, adminAuthenticated: false }));
     notify("Signed out", "Admin session closed.", "info");
+  }
+
+  function rotateAdminPassword(nextPassword: string) {
+    setState((prev) => ({ ...prev, demoAdminPassword: nextPassword.trim() }));
+    notify("Security Updated", "Demo operator password updated in localStorage.");
   }
 
   function loginPilot(email: string, password: string, preferredPilotId?: string) {
@@ -690,6 +729,15 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
     notify("Customer Updated");
   }
 
+  function deleteCustomer(customerId: string) {
+    const target = state.customers.find((c) => c.id === customerId);
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.filter((c) => c.id !== customerId),
+    }));
+    notify("Customer Removed", target ? `${target.name} removed from demo directory.` : undefined, "info");
+  }
+
   function addPilot(
     pilot: Omit<Pilot, "id" | "rating" | "completedJobs" | "flightHours" | "monthlyEarnings" | "reviews" | "blockedDates">
   ) {
@@ -713,6 +761,18 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
       pilots: prev.pilots.map((p) => (p.id === pilotId ? { ...p, ...patch } : p)),
     }));
     notify("Pilot Profile Saved");
+  }
+
+  function deletePilot(pilotId: string) {
+    const target = state.pilots.find((p) => p.id === pilotId);
+    setState((prev) => ({
+      ...prev,
+      pilots: prev.pilots.filter((p) => p.id !== pilotId),
+      bookings: prev.bookings.map((b) =>
+        b.pilotId === pilotId ? { ...b, pilotId: null, pilotName: null } : b
+      ),
+    }));
+    notify("Pilot Removed", target ? `${target.name} removed from demo roster.` : undefined, "info");
   }
 
   function setPilotVerification(pilotId: string, verification: PilotVerification) {
@@ -747,6 +807,41 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
     }));
   }
 
+  function saveService(service: Omit<ServiceItem, "id" | "bookingsCount">, existingId?: string) {
+    if (existingId) {
+      setState((prev) => ({
+        ...prev,
+        services: prev.services.map((s) => (s.id === existingId ? { ...s, ...service } : s)),
+      }));
+      notify("Service Updated", service.name);
+    } else {
+      const created: ServiceItem = {
+        ...service,
+        id: `srv-${Date.now()}`,
+        bookingsCount: 0,
+      };
+      setState((prev) => ({ ...prev, services: [created, ...prev.services] }));
+      notify("Service Added", service.name);
+    }
+  }
+
+  function toggleServiceActive(serviceId: string) {
+    setState((prev) => ({
+      ...prev,
+      services: prev.services.map((s) => (s.id === serviceId ? { ...s, active: !s.active } : s)),
+    }));
+    notify("Service Status Updated", undefined, "info");
+  }
+
+  function deleteService(serviceId: string) {
+    const target = state.services.find((s) => s.id === serviceId);
+    setState((prev) => ({
+      ...prev,
+      services: prev.services.filter((s) => s.id !== serviceId),
+    }));
+    notify("Service Deleted", target ? `${target.name} removed from demo catalog.` : undefined, "info");
+  }
+
   function savePackage(pkg: Omit<ServicePackage, "id" | "bookingsCount">, existingId?: string) {
     if (existingId) {
       setState((prev) => ({
@@ -779,6 +874,57 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
       packages: prev.packages.map((p) => ({ ...p, featured: p.id === packageId })),
     }));
     notify("Featured Package Updated");
+  }
+
+  function deletePackage(packageId: string) {
+    const target = state.packages.find((p) => p.id === packageId);
+    setState((prev) => ({
+      ...prev,
+      packages: prev.packages.filter((p) => p.id !== packageId),
+    }));
+    notify("Package Deleted", target?.title, "info");
+  }
+
+  function createDemoPayment(input: {
+    bookingId: string;
+    method: PaymentMethod;
+    referenceId: string;
+    status: PaymentStatus;
+  }) {
+    const booking = state.bookings.find((b) => b.id === input.bookingId);
+    if (!booking) return;
+    const gstAmount = Math.round((booking.amount * state.adminProfile.gstRatePercent) / 100);
+    const totalAmount = booking.amount + gstAmount;
+    const paidAmount =
+      input.status === "Paid"
+        ? totalAmount
+        : input.status === "Partial"
+          ? Math.round(totalAmount * 0.5)
+          : 0;
+    const created: PaymentRecord = {
+      id: `pay-${Date.now()}`,
+      invoiceNumber: `${state.adminProfile.invoicePrefix}${2609 + state.payments.length}`,
+      bookingId: booking.id,
+      bookingCode: booking.code,
+      customerName: booking.customerName,
+      packageTitle: booking.packageTitle,
+      subtotal: booking.amount,
+      gstAmount,
+      totalAmount,
+      paidAmount,
+      method: input.method,
+      referenceId: input.referenceId.trim() || `DEMO-${Date.now().toString().slice(-6)}`,
+      status: input.status,
+      paidDate: input.status === "Pending" ? "—" : new Date().toISOString().slice(0, 10),
+    };
+    setState((prev) => ({
+      ...prev,
+      payments: [created, ...prev.payments],
+      bookings: prev.bookings.map((b) =>
+        b.id === booking.id ? { ...b, paymentStatus: input.status } : b
+      ),
+    }));
+    notify("Demo Payment Recorded", `${created.invoiceNumber} (${input.status})`);
   }
 
   function updatePaymentStatus(paymentId: string, status: PaymentStatus, method?: PaymentMethod) {
@@ -838,10 +984,12 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         bookings: state.bookings,
         customers: state.customers,
         pilots: state.pilots,
+        services: state.services,
         packages: state.packages,
         payments: state.payments,
         notifications: state.notifications,
         adminProfile: state.adminProfile,
+        demoAdminPassword: state.demoAdminPassword,
         adminAuthenticated: state.adminAuthenticated,
         activePilot,
         toasts,
@@ -849,6 +997,7 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         dismissToast,
         loginAdmin,
         logoutAdmin,
+        rotateAdminPassword,
         loginPilot,
         logoutPilot,
         markNotificationRead,
@@ -869,15 +1018,22 @@ export function SkyPulseProvider({ children }: { children: ReactNode }) {
         removeDeliverableFile,
         addCustomer,
         updateCustomer,
+        deleteCustomer,
         addPilot,
         updatePilot,
+        deletePilot,
         setPilotVerification,
         setPilotAvailability,
         togglePilotBlockedDate,
+        saveService,
+        toggleServiceActive,
+        deleteService,
         savePackage,
         togglePackageActive,
         setFeaturedPackage,
+        deletePackage,
         updatePaymentStatus,
+        createDemoPayment,
         updateAdminProfile,
         resetDemoData,
       }}

@@ -5,6 +5,7 @@ import type {
   NotificationItem,
   PaymentRecord,
   Pilot,
+  ServiceItem,
   ServicePackage,
 } from "../types/skypulse";
 
@@ -12,10 +13,12 @@ export interface SkyPulsePersistedSnapshot {
   bookings: Booking[];
   customers: Customer[];
   pilots: Pilot[];
+  services: ServiceItem[];
   packages: ServicePackage[];
   payments: PaymentRecord[];
   notifications: NotificationItem[];
   adminProfile: AdminProfile;
+  demoAdminPassword: string;
   adminAuthenticated: boolean;
   activePilotId: string | null;
 }

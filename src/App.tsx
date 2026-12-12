@@ -1,30 +1,40 @@
 import { useEffect, useState } from "react";
-import { BrandLogo } from "./components/ui/BrandLogo";
-import { Icon } from "./components/ui/Icons";
+import { BookingConfirmationPage } from "./components/booking/BookingConfirmationPage";
+import { BookingFlowPage } from "./components/booking/BookingFlowPage";
+import { DialogHost } from "./components/common/DialogHost";
+import { BookingHistoryPage } from "./components/history/BookingHistoryPage";
+import { HomePage } from "./components/home/HomePage";
+import { Footer } from "./components/layout/Footer";
+import { Navbar } from "./components/layout/Navbar";
+import { PackagesPage } from "./components/packages/PackagesPage";
+import { ProfilePage } from "./components/profile/ProfilePage";
+import { ServicesPage } from "./components/services/ServicesPage";
 import { ToastStack } from "./components/ui/SharedUI";
+import { CustomerProvider, useCustomer } from "./context/CustomerContext";
 import { SkyPulseProvider } from "./context/SkyPulseContext";
 import { AdminPortal } from "./portals/admin/AdminPortal";
 import { PilotPortal } from "./portals/pilot/PilotPortal";
-import type { AdminModule, PilotModule, PortalRole } from "./types/skypulse";
-
-interface RouteState {
-  portal: PortalRole;
-  adminModule: AdminModule;
-  pilotModule: PilotModule;
-}
+import customerCss from "./styles/app.css?inline";
+import portalCss from "./styles/portals.css?inline";
+import type { AdminModule, PilotModule } from "./types/skypulse";
 
 const ADMIN_MODULES: AdminModule[] = [
+  "login",
+  "dashboard",
   "overview",
   "bookings",
   "customers",
   "pilots",
   "services",
+  "packages",
   "payments",
+  "reports",
   "analytics",
   "settings",
 ];
 
 const PILOT_MODULES: PilotModule[] = [
+  "login",
   "dashboard",
   "jobs",
   "job-details",
@@ -33,154 +43,131 @@ const PILOT_MODULES: PilotModule[] = [
   "profile",
 ];
 
-function parseHash(): RouteState {
-  const hash = window.location.hash.replace(/^#\/?/, "");
-  const [segment, sub] = hash.split("/");
-  if (segment === "admin") {
-    const mod = ADMIN_MODULES.includes(sub as AdminModule) ? (sub as AdminModule) : "overview";
-    return { portal: "admin", adminModule: mod, pilotModule: "dashboard" };
-  }
-  if (segment === "pilot") {
-    const mod = PILOT_MODULES.includes(sub as PilotModule) ? (sub as PilotModule) : "dashboard";
-    return { portal: "pilot", adminModule: "overview", pilotModule: mod };
-  }
-  return { portal: "launcher", adminModule: "overview", pilotModule: "dashboard" };
+interface PortalRouteState {
+  portal: "customer" | "admin" | "pilot";
+  adminModule: AdminModule;
+  pilotModule: PilotModule;
 }
 
-function PortalRouter() {
-  const [route, setRoute] = useState<RouteState>(parseHash);
+function parsePortalRoute(): PortalRouteState {
+  const rawHash = window.location.hash.replace(/^#\/?/, "").trim();
+  const rawPath = window.location.pathname.replace(/^\/+/, "").trim();
+  const source = rawHash || rawPath;
+  const [segment, sub] = source.split("/").filter(Boolean);
 
-  useEffect(() => {
-    const onHashChange = () => setRoute(parseHash());
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
-
-  function navigate(nextHash: string) {
-    window.location.hash = nextHash;
-    setRoute(parseHash());
+  if (segment === "admin") {
+    const mod = ADMIN_MODULES.includes(sub as AdminModule) ? (sub as AdminModule) : "dashboard";
+    return { portal: "admin", adminModule: mod, pilotModule: "dashboard" };
   }
 
-  if (route.portal === "admin") {
-    return (
-      <AdminPortal
-        activeModule={route.adminModule}
-        onNavigateModule={(mod) => navigate(`#/admin/${mod}`)}
-        onBackToLauncher={() => navigate("#/")}
-        onSwitchToPilot={() => navigate("#/pilot/dashboard")}
-      />
-    );
+  if (segment === "pilot") {
+    const mod = PILOT_MODULES.includes(sub as PilotModule) ? (sub as PilotModule) : "dashboard";
+    return { portal: "pilot", adminModule: "dashboard", pilotModule: mod };
   }
 
-  if (route.portal === "pilot") {
-    return (
-      <PilotPortal
-        activeModule={route.pilotModule}
-        onNavigateModule={(mod) => navigate(`#/pilot/${mod}`)}
-        onBackToLauncher={() => navigate("#/")}
-        onSwitchToAdmin={() => navigate("#/admin/overview")}
-      />
-    );
-  }
+  return { portal: "customer", adminModule: "dashboard", pilotModule: "dashboard" };
+}
+
+function CustomerAppShell() {
+  const { route } = useCustomer();
 
   return (
-    <div className="sp-launcher-page">
-      <header className="sp-launcher-header">
-        <BrandLogo onClick={() => navigate("#/")} />
-        <span className="sp-pill sp-pill-powder">Operations & Partner Suite</span>
-      </header>
+    <div className="sp-root">
+      <a className="sp-skip" href="#sp-main-view">
+        Skip to content
+      </a>
 
-      <main className="sp-launcher-main">
-        <div className="sp-launcher-hero">
-          <span className="sp-pill">Sky Pulse Internal Portals</span>
-          <h1>
-            Aerial operations, <em>precision-coordinated.</em>
-          </h1>
-          <p>
-            Select a SkyPulse portal below to manage bookings, pilots, packages, and payments in
-            real time—or step into the Drone Pilot Cockpit for mission execution.
-          </p>
-        </div>
+      <Navbar />
 
-        <div className="sp-launcher-grid">
-          <article className="sp-portal-card">
-            <span className="sp-pill sp-pill-powder">Module A · Operations</span>
-            <h2>
-              Admin <em>Dashboard</em>
-            </h2>
-            <p>
-              Full command center for dispatchers and operations leads across bookings, clients,
-              pilots, pricing, and revenue.
-            </p>
-            <ul className="sp-portal-features">
-              {[
-                "Overview KPIs, live dispatch queue & unassigned alerts",
-                "Booking, Customer & DGCA Pilot lifecycle management",
-                "Services & Packages editor + GST Payment Records",
-                "Analytics, CSV reports & operator settings",
-              ].map((item) => (
-                <li key={item}>
-                  <span className="sp-check-circle">
-                    <Icon name="check" size={11} />
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              className="sp-button sp-button-dark"
-              onClick={() => navigate("#/admin/overview")}
-            >
-              Open Admin Dashboard
-              <Icon name="arrow" size={16} />
-            </button>
-          </article>
+      <div id="sp-main-view" className="sp-page-shell">
+        {route.page === "home" && <HomePage />}
+        {route.page === "services" && <ServicesPage />}
+        {route.page === "packages" && <PackagesPage />}
+        {route.page === "book" && <BookingFlowPage />}
+        {route.page === "confirmation" && (
+          <BookingConfirmationPage bookingId={route.bookingId} />
+        )}
+        {route.page === "profile" && <ProfilePage />}
+        {route.page === "bookings" && <BookingHistoryPage />}
+      </div>
 
-          <article className="sp-portal-card sp-portal-card-dark">
-            <span className="sp-pill">Module B · Field Crew</span>
-            <h2>
-              Drone Pilot <em>Partner App</em>
-            </h2>
-            <p>
-              Mobile-first cockpit for certified SkyPulse pilots to accept shoots, run safety
-              checklists, and manage schedules.
-            </p>
-            <ul className="sp-portal-features">
-              {[
-                "Live Online / On Mission / Offline availability toggle",
-                "Assigned jobs queue with one-tap Accept or Decline",
-                "Interactive DGCA pre-flight checklist & mission stepper",
-                "Monthly flight calendar, fleet gear & UPI payouts",
-              ].map((item) => (
-                <li key={item}>
-                  <span className="sp-check-circle">
-                    <Icon name="check" size={11} />
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              className="sp-button"
-              onClick={() => navigate("#/pilot/dashboard")}
-            >
-              Open Pilot Partner App
-              <Icon name="arrow" size={16} />
-            </button>
-          </article>
-        </div>
-      </main>
+      <Footer />
+      <DialogHost />
     </div>
   );
 }
 
 export default function App() {
+  const [portalRoute, setPortalRoute] = useState<PortalRouteState>(parsePortalRoute);
+
+  useEffect(() => {
+    const syncRoute = () => setPortalRoute(parsePortalRoute());
+    window.addEventListener("hashchange", syncRoute);
+    window.addEventListener("popstate", syncRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncRoute);
+      window.removeEventListener("popstate", syncRoute);
+    };
+  }, []);
+
+  function backToCustomerSite() {
+    if (
+      window.location.pathname.startsWith("/admin") ||
+      window.location.pathname.startsWith("/pilot")
+    ) {
+      window.history.replaceState(null, "", "/");
+    }
+    window.location.hash = "#/";
+  }
+
+  if (portalRoute.portal === "admin") {
+    return (
+      <>
+        <style data-skypulse-theme="admin">{portalCss}</style>
+        <SkyPulseProvider>
+          <AdminPortal
+            activeModule={portalRoute.adminModule}
+            onNavigateModule={(mod) => {
+              window.location.hash = `#/admin/${mod}`;
+            }}
+            onBackToLauncher={backToCustomerSite}
+            onSwitchToPilot={() => {
+              window.location.hash = "#/pilot/login";
+            }}
+          />
+          <ToastStack />
+        </SkyPulseProvider>
+      </>
+    );
+  }
+
+  if (portalRoute.portal === "pilot") {
+    return (
+      <>
+        <style data-skypulse-theme="pilot">{portalCss}</style>
+        <SkyPulseProvider>
+          <PilotPortal
+            activeModule={portalRoute.pilotModule}
+            onNavigateModule={(mod) => {
+              window.location.hash = `#/pilot/${mod}`;
+            }}
+            onBackToLauncher={backToCustomerSite}
+            onSwitchToAdmin={() => {
+              window.location.hash = "#/admin/login";
+            }}
+          />
+          <ToastStack />
+        </SkyPulseProvider>
+      </>
+    );
+  }
+
   return (
-    <SkyPulseProvider>
-      <PortalRouter />
-      <ToastStack />
-    </SkyPulseProvider>
+    <>
+      <style data-skypulse-theme="customer">{customerCss}</style>
+      <CustomerProvider>
+        <CustomerAppShell />
+      </CustomerProvider>
+    </>
   );
 }

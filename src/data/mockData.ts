@@ -6,6 +6,7 @@ import type {
   PaymentRecord,
   Pilot,
   PreFlightCheckItem,
+  ServiceItem,
   ServicePackage,
 } from "../types/skypulse";
 
@@ -15,6 +16,77 @@ export const DEFAULT_CHECKLIST = (): PreFlightCheckItem[] => [
   { id: "chk-3", label: "Primary + backup LiPo flight batteries charged (>95%)", checked: false },
   { id: "chk-4", label: "Propellers, gimbal lock removal & SD media formatted", checked: false },
   { id: "chk-5", label: "Return-to-Home (RTH) altitude set & take-off zone cordoned", checked: false },
+];
+
+export const INITIAL_SERVICES: ServiceItem[] = [
+  {
+    id: "srv-standard-shoot",
+    name: "Standard Drone Shoot",
+    category: "Drone Shoot",
+    tagline: "High-precision 4K/6K aerial photography & cinema",
+    description:
+      "Ideal for weddings, luxury villas, resort features, and corporate site showcases with up to 3 hours of covered flight time.",
+    deliverables: [
+      "4K 60fps stabilized cinema clips",
+      "Color-graded 48MP aerial stills",
+      "DGCA Green/Yellow zone clearance",
+    ],
+    equipment: "DJI Mavic 3 Pro Cine / Air 3S",
+    baseRateLabel: "₹10,000 (Extra: ₹2,500–₹3,000/hr)",
+    active: true,
+    bookingsCount: 48,
+  },
+  {
+    id: "srv-full-day",
+    name: "Full Day Drone Rental",
+    category: "Full Day Rental",
+    tagline: "Dedicated 8-hour aerial production & dual-operator crew",
+    description:
+      "Complete full-day commercial drone unit with certified pilot, visual observer, live director monitor, and high-capacity battery bank.",
+    deliverables: [
+      "8-hour continuous production availability",
+      "ProRes 422 / 10-bit Log master footage",
+      "Same-day proxy selects & cloud transfer",
+    ],
+    equipment: "DJI Inspire 3 + Mavic 3 Pro Cine",
+    baseRateLabel: "₹30,000 / full day",
+    active: true,
+    bookingsCount: 34,
+  },
+  {
+    id: "srv-drone-show",
+    name: "Drone Show",
+    category: "Drone Show",
+    tagline: "Synchronized RTK LED swarm light choreography",
+    description:
+      "Custom 50 to 300+ drone night-sky animations featuring 3D brand logos, wedding monograms, and timecode-synced musical finales.",
+    deliverables: [
+      "3D animated pre-visualization storyboard",
+      "RTK-synced swarm flight execution",
+      "Full DGCA & civic event safety permitting",
+    ],
+    equipment: "SkyPulse Swarm Array (50–300 RGBW units)",
+    baseRateLabel: "Custom Quote",
+    active: true,
+    bookingsCount: 14,
+  },
+  {
+    id: "srv-led-ads",
+    name: "LED Advertising",
+    category: "LED Advertising",
+    tagline: "High-lumen airborne LED display campaigns",
+    description:
+      "Dynamic aerial LED banner flights engineered for dusk and night-time stadium approaches, concerts, waterfronts, and brand launches.",
+    deliverables: [
+      "Custom animated vector LED creative loop",
+      "Multi-pass high-footfall corridor flight",
+      "Ground-to-air proof-of-flight reel",
+    ],
+    equipment: "SkyPulse Airborne Mesh LED Array",
+    baseRateLabel: "Custom Quote",
+    active: true,
+    bookingsCount: 11,
+  },
 ];
 
 export const INITIAL_PACKAGES: ServicePackage[] = [
@@ -1074,4 +1146,7 @@ export const INITIAL_ADMIN_PROFILE: AdminProfile = {
   notifyPilotUpdates: true,
   notifyPaymentAlerts: true,
   twoFactorEnabled: true,
+  compactTables: false,
+  defaultAdminModule: "dashboard",
+  showDemoBanner: true,
 };

@@ -11,6 +11,7 @@ export function PilotManagement() {
     bookings,
     addPilot,
     updatePilot,
+    deletePilot,
     setPilotVerification,
     setPilotAvailability,
   } = useSkyPulse();
@@ -18,6 +19,7 @@ export function PilotManagement() {
   const [verificationFilter, setVerificationFilter] = useState<"All" | PilotVerification>("All");
   const [availabilityFilter, setAvailabilityFilter] = useState<"All" | PilotAvailability>("All");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<Pilot | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   // Edit Pilot state
@@ -52,6 +54,8 @@ export function PilotManagement() {
 
   const selected = pilots.find((p) => p.id === selectedId) || null;
   const pilotMissions = selected ? bookings.filter((b) => b.pilotId === selected.id) : [];
+  const activeJobs = pilotMissions.filter((m) => m.status !== "Completed" && m.status !== "Cancelled");
+  const completedJobs = pilotMissions.filter((m) => m.status === "Completed");
 
   function openPilot(p: Pilot) {
     setSelectedId(p.id);
@@ -217,9 +221,34 @@ export function PilotManagement() {
       >
         {selected && (
           <>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <StatusBadge status={selected.verification} />
-              <StatusBadge status={selected.availability} />
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <StatusBadge status={selected.verification} />
+                <StatusBadge status={selected.availability} />
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className={`sp-button sp-button-sm ${
+                    selected.verification === "Suspended" ? "" : "sp-button-ghost"
+                  }`}
+                  onClick={() =>
+                    setPilotVerification(
+                      selected.id,
+                      selected.verification === "Suspended" ? "Verified" : "Suspended"
+                    )
+                  }
+                >
+                  {selected.verification === "Suspended" ? "Activate Pilot" : "Deactivate Pilot"}
+                </button>
+                <button
+                  type="button"
+                  className="sp-button sp-button-sm sp-button-danger"
+                  onClick={() => setConfirmDelete(selected)}
+                >
+                  <Icon name="trash" size={14} />
+                </button>
+              </div>
             </div>
 
             <p style={{ fontSize: 13.5, opacity: 0.85 }}>{selected.bio}</p>
@@ -324,20 +353,66 @@ export function PilotManagement() {
             </form>
 
             <div className="sp-list">
-              <strong style={{ fontSize: 13 }}>Assigned Missions ({pilotMissions.length})</strong>
-              {pilotMissions.map((m) => (
-                <div key={m.id} className="sp-list-row">
-                  <div className="sp-cell-stack">
-                    <strong>
-                      {m.code} · {m.packageTitle}
-                    </strong>
-                    <span>
-                      {m.city} · {formatDateShort(m.date)}
+              <strong style={{ fontSize: 13 }}>
+                Blocked Dates ({selected.blockedDates.length})
+              </strong>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {selected.blockedDates.length === 0 ? (
+                  <span style={{ fontSize: 12.5, opacity: 0.7 }}>No blackout dates marked.</span>
+                ) : (
+                  selected.blockedDates.map((d) => (
+                    <span key={d} className="sp-badge sp-badge-eggshell">
+                      {formatDateShort(d)}
                     </span>
-                  </div>
-                  <StatusBadge status={m.missionStep} />
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="sp-list">
+              <strong style={{ fontSize: 13 }}>Active Assigned Jobs ({activeJobs.length})</strong>
+              {activeJobs.length === 0 ? (
+                <div className="sp-list-row" style={{ fontSize: 12.5, opacity: 0.7 }}>
+                  No active upcoming assignments.
                 </div>
-              ))}
+              ) : (
+                activeJobs.map((m) => (
+                  <div key={m.id} className="sp-list-row">
+                    <div className="sp-cell-stack">
+                      <strong>
+                        {m.code} · {m.packageTitle}
+                      </strong>
+                      <span>
+                        {m.city} · {formatDateShort(m.date)}
+                      </span>
+                    </div>
+                    <StatusBadge status={m.missionStep} />
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="sp-list">
+              <strong style={{ fontSize: 13 }}>Completed Jobs ({completedJobs.length})</strong>
+              {completedJobs.length === 0 ? (
+                <div className="sp-list-row" style={{ fontSize: 12.5, opacity: 0.7 }}>
+                  No completed jobs in current window.
+                </div>
+              ) : (
+                completedJobs.map((m) => (
+                  <div key={m.id} className="sp-list-row">
+                    <div className="sp-cell-stack">
+                      <strong>
+                        {m.code} · {m.packageTitle}
+                      </strong>
+                      <span>
+                        {m.city} · {formatDateShort(m.date)}
+                      </span>
+                    </div>
+                    <StatusBadge status="Completed" />
+                  </div>
+                ))
+              )}
             </div>
           </>
         )}
@@ -409,6 +484,42 @@ export function PilotManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        eyebrow="Partner Roster"
+        title="Remove Demo Pilot?"
+        width="sm"
+      >
+        {confirmDelete && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <p style={{ fontSize: 13.5 }}>
+              Remove <strong>{confirmDelete.name}</strong> ({confirmDelete.rpcNumber}) from the pilot roster?
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                type="button"
+                className="sp-button sp-button-ghost sp-button-sm"
+                onClick={() => setConfirmDelete(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="sp-button sp-button-danger sp-button-sm"
+                onClick={() => {
+                  deletePilot(confirmDelete.id);
+                  if (selectedId === confirmDelete.id) setSelectedId(null);
+                  setConfirmDelete(null);
+                }}
+              >
+                Remove Pilot
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

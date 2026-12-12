@@ -5,14 +5,22 @@ import { useSkyPulse } from "../../context/SkyPulseContext";
 import { downloadCsv, formatINR } from "../../utils/format";
 
 export function AnalyticsReports() {
-  const { bookings, customers, pilots, payments, notify } = useSkyPulse();
+  const { bookings, customers, pilots, payments, adminProfile, notify } = useSkyPulse();
   const [period, setPeriod] = useState<"Q4 2026" | "Last 30 Days" | "Year to Date">("Q4 2026");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
-  const activeBookings = bookings.filter((b) => b.status !== "Cancelled");
+  const rangeBookings = bookings.filter((b) => {
+    if (fromDate && b.date < fromDate) return false;
+    if (toDate && b.date > toDate) return false;
+    return true;
+  });
+
+  const activeBookings = rangeBookings.filter((b) => b.status !== "Cancelled");
   const totalBookValue = activeBookings.reduce((sum, b) => sum + b.amount, 0);
   const avgOrderVal = activeBookings.length ? Math.round(totalBookValue / activeBookings.length) : 0;
-  const completedCount = bookings.filter((b) => b.status === "Completed").length;
-  const completionRate = Math.round((completedCount / Math.max(bookings.length, 1)) * 100);
+  const completedCount = rangeBookings.filter((b) => b.status === "Completed").length;
+  const completionRate = Math.round((completedCount / Math.max(rangeBookings.length, 1)) * 100);
 
   // Revenue by Service Category
   const categoryMap = new Map<string, number>();
@@ -21,6 +29,24 @@ export function AnalyticsReports() {
   });
   const categoryStats = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
   const maxCategoryVal = Math.max(...categoryStats.map(([, v]) => v), 1);
+
+  // Monthly booking count trend derived + baseline
+  const monthlyStatsMap = new Map<string, number>();
+  rangeBookings.forEach((b) => {
+    const label = b.date.slice(0, 7);
+    monthlyStatsMap.set(label, (monthlyStatsMap.get(label) || 0) + 1);
+  });
+  const monthlyBookingStats =
+    monthlyStatsMap.size > 0
+      ? Array.from(monthlyStatsMap.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([month, count]) => ({ label: month, value: count }))
+      : [
+          { label: "Oct 2026", value: 14 },
+          { label: "Nov 2026", value: 19 },
+          { label: "Dec 2026", value: 23 },
+        ];
+  const maxMonthlyCount = Math.max(...monthlyBookingStats.map((m) => m.value), 1);
 
   // City Demand
   const cityMap = new Map<string, number>();
@@ -56,11 +82,12 @@ export function AnalyticsReports() {
 
   function handleExportCsv() {
     downloadCsv(
-      `skypulse-bookings-report-${new Date().toISOString().slice(0, 10)}.csv`,
-      ["Code", "Customer", "Package", "City", "Date", "Status", "Payment", "Pilot", "Amount (INR)"],
-      bookings.map((b) => [
+      `skypulse-bookings-demo-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Code", "Customer", "Service", "Package", "City", "Date", "Status", "Payment", "Pilot", "Amount (INR)"],
+      rangeBookings.map((b) => [
         b.code,
         b.customerName,
+        b.serviceCategory,
         b.packageTitle,
         b.city,
         b.date,
@@ -70,28 +97,115 @@ export function AnalyticsReports() {
         b.amount,
       ])
     );
-    notify("Report Exported", "Downloaded SkyPulse bookings CSV report.");
+    notify("Bookings Report Downloaded", `Exported ${rangeBookings.length} booking rows (demo CSV).`);
+  }
+
+  function handleExportPaymentsCsv() {
+    downloadCsv(
+      `skypulse-payments-demo-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Invoice", "Booking Code", "Client", "Method", "Reference", "Status", "Paid (INR)", "Total (INR)"],
+      payments.map((p) => [
+        p.invoiceNumber,
+        p.bookingCode,
+        p.customerName,
+        p.method,
+        p.referenceId,
+        p.status,
+        p.paidAmount,
+        p.totalAmount,
+      ])
+    );
+    notify("Payments Report Downloaded", `Exported ${payments.length} demo payment rows.`);
+  }
+
+  function handleExportPilotsCsv() {
+    downloadCsv(
+      `skypulse-pilots-demo-report-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Pilot", "City", "Verification", "Availability", "Completed Jobs", "Flight Hours", "Rating", "Earnings (INR)"],
+      pilots.map((p) => [
+        p.name,
+        p.city,
+        p.verification,
+        p.availability,
+        p.completedJobs,
+        p.flightHours,
+        p.rating,
+        p.monthlyEarnings,
+      ])
+    );
+    notify("Pilot Performance Downloaded", `Exported ${pilots.length} pilot performance rows.`);
   }
 
   return (
     <>
-      <div className="sp-toolbar">
-        <div className="sp-tabs">
-          {(["Last 30 Days", "Q4 2026", "Year to Date"] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={`sp-tab ${period === p ? "active" : ""}`}
-              onClick={() => setPeriod(p)}
-            >
-              {p}
-            </button>
-          ))}
+      {adminProfile.showDemoBanner && (
+        <div className="sp-demo-banner">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Icon name="chart" size={16} />
+            <span>
+              <strong>Demo Analytics & Reports:</strong> Metrics reflect live LocalStorage booking state
+              combined with baseline commercial demonstration figures.
+            </span>
+          </div>
+          <span className="sp-pill sp-pill-lime">DEMO REPORT</span>
         </div>
-        <button type="button" className="sp-button" onClick={handleExportCsv}>
-          <Icon name="download" size={16} />
-          Export CSV Report
-        </button>
+      )}
+
+      <div className="sp-toolbar">
+        <div className="sp-toolbar-group">
+          <div className="sp-tabs">
+            {(["Last 30 Days", "Q4 2026", "Year to Date"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`sp-tab ${period === p ? "active" : ""}`}
+                onClick={() => setPeriod(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <input
+            type="date"
+            className="sp-select"
+            value={fromDate}
+            onChange={(e) => setFromDate(e.target.value)}
+            aria-label="Filter from date"
+          />
+          <input
+            type="date"
+            className="sp-select"
+            value={toDate}
+            onChange={(e) => setToDate(e.target.value)}
+            aria-label="Filter to date"
+          />
+          {(fromDate || toDate) && (
+            <button
+              type="button"
+              className="sp-button sp-button-sm sp-button-ghost"
+              onClick={() => {
+                setFromDate("");
+                setToDate("");
+              }}
+            >
+              Reset Dates
+            </button>
+          )}
+        </div>
+        <div className="sp-toolbar-group">
+          <button type="button" className="sp-button sp-button-sm" onClick={handleExportCsv}>
+            <Icon name="download" size={15} />
+            Bookings CSV
+          </button>
+          <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={handleExportPaymentsCsv}>
+            <Icon name="download" size={15} />
+            Payments CSV
+          </button>
+          <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={handleExportPilotsCsv}>
+            <Icon name="download" size={15} />
+            Pilots CSV
+          </button>
+        </div>
       </div>
 
       <div className="sp-stats-grid">
@@ -134,10 +248,27 @@ export function AnalyticsReports() {
 
         <section className="sp-card">
           <div className="sp-card-head">
-            <h3>Service-Wise Revenue</h3>
-            <span className="sp-pill">Mix</span>
+            <h3>Monthly Booking Statistics</h3>
+            <span className="sp-pill sp-pill-lime">{rangeBookings.length} Shoots</span>
           </div>
           <div className="sp-bar-list">
+            {monthlyBookingStats.map((m) => (
+              <div key={m.label} className="sp-bar-row">
+                <div className="sp-bar-meta">
+                  <span>{m.label}</span>
+                  <strong>{m.value} bookings</strong>
+                </div>
+                <div className="sp-bar-track">
+                  <div
+                    className="sp-bar-fill"
+                    style={{ width: `${Math.round((m.value / maxMonthlyCount) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="sp-bar-list" style={{ marginTop: 10 }}>
+            <strong style={{ fontSize: 12.5 }}>Service-Wise Revenue</strong>
             {categoryStats.map(([cat, val]) => (
               <div key={cat} className="sp-bar-row">
                 <div className="sp-bar-meta">
@@ -146,7 +277,7 @@ export function AnalyticsReports() {
                 </div>
                 <div className="sp-bar-track">
                   <div
-                    className="sp-bar-fill"
+                    className="sp-bar-fill sp-bar-fill-lime"
                     style={{ width: `${Math.round((val / maxCategoryVal) * 100)}%` }}
                   />
                 </div>

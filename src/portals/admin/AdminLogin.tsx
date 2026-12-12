@@ -6,11 +6,16 @@ import { useSkyPulse } from "../../context/SkyPulseContext";
 
 interface AdminLoginProps {
   onBackToLauncher: () => void;
-  onSwitchToPilot: () => void;
+  onSwitchToPilot?: () => void;
+  onLoginSuccess?: () => void;
 }
 
-export function AdminLogin({ onBackToLauncher, onSwitchToPilot }: AdminLoginProps) {
-  const { loginAdmin } = useSkyPulse();
+export function AdminLogin({
+  onBackToLauncher,
+  onSwitchToPilot,
+  onLoginSuccess,
+}: AdminLoginProps) {
+  const { loginAdmin, adminProfile, demoAdminPassword } = useSkyPulse();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -24,12 +29,13 @@ export function AdminLogin({ onBackToLauncher, onSwitchToPilot }: AdminLoginProp
       setError(res.error || "Unable to sign in.");
     } else {
       setError("");
+      onLoginSuccess?.();
     }
   }
 
   function fillDemo() {
-    setEmail("ops@skypulse.in");
-    setPassword("skypulse2026");
+    setEmail(adminProfile.email || "ops@skypulse.in");
+    setPassword(demoAdminPassword || "skypulse2026");
     setError("");
   }
 
@@ -71,7 +77,7 @@ export function AdminLogin({ onBackToLauncher, onSwitchToPilot }: AdminLoginProp
           <div className="sp-card-head">
             <span className="sp-pill sp-pill-powder">Admin Portal</span>
             <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={onBackToLauncher}>
-              All Portals
+              Customer Website
             </button>
           </div>
 
@@ -132,14 +138,19 @@ export function AdminLogin({ onBackToLauncher, onSwitchToPilot }: AdminLoginProp
 
           <div className="sp-demo-box">
             <strong>Demo Operator Credentials</strong>
-            <span>Email: ops@skypulse.in · Password: skypulse2026</span>
+            <span>
+              Email: {adminProfile.email || "ops@skypulse.in"} · Password:{" "}
+              {demoAdminPassword || "skypulse2026"}
+            </span>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="sp-button sp-button-sm sp-button-dark" onClick={fillDemo}>
                 Fill Demo Credentials
               </button>
-              <button type="button" className="sp-button sp-button-sm sp-button-outline" onClick={onSwitchToPilot}>
-                Pilot Partner Login →
-              </button>
+              {onSwitchToPilot && (
+                <button type="button" className="sp-button sp-button-sm sp-button-outline" onClick={onSwitchToPilot}>
+                  Pilot Partner Login →
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -34,7 +34,11 @@ export function BookingManagement() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | BookingStatus>("All");
   const [cityFilter, setCityFilter] = useState("All");
+  const [serviceFilter, setServiceFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState("");
+  const [sortBy, setSortBy] = useState<"date_desc" | "date_asc" | "amount_desc" | "code_asc">("date_desc");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ type: "reject" | "cancel"; booking: Booking } | null>(null);
   const [notesDraft, setNotesDraft] = useState("");
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleSlot, setRescheduleSlot] = useState("");
@@ -55,20 +59,30 @@ export function BookingManagement() {
   const [shotBrief, setShotBrief] = useState("");
 
   const cities = ["All", ...Array.from(new Set(bookings.map((b) => b.city)))];
+  const serviceCategories = ["All", ...Array.from(new Set(bookings.map((b) => b.serviceCategory)))];
   const verifiedPilots = pilots.filter((p) => p.verification === "Verified");
 
-  const filtered = bookings.filter((b) => {
-    const matchesStatus = statusFilter === "All" || b.status === statusFilter;
-    const matchesCity = cityFilter === "All" || b.city === cityFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      b.code.toLowerCase().includes(q) ||
-      b.customerName.toLowerCase().includes(q) ||
-      b.venue.toLowerCase().includes(q) ||
-      (b.pilotName || "").toLowerCase().includes(q);
-    return matchesStatus && matchesCity && matchesSearch;
-  });
+  const filtered = bookings
+    .filter((b) => {
+      const matchesStatus = statusFilter === "All" || b.status === statusFilter;
+      const matchesCity = cityFilter === "All" || b.city === cityFilter;
+      const matchesService = serviceFilter === "All" || b.serviceCategory === serviceFilter;
+      const matchesDate = !dateFilter || b.date === dateFilter;
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        b.code.toLowerCase().includes(q) ||
+        b.customerName.toLowerCase().includes(q) ||
+        b.venue.toLowerCase().includes(q) ||
+        (b.pilotName || "").toLowerCase().includes(q);
+      return matchesStatus && matchesCity && matchesService && matchesDate && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "date_asc") return a.date.localeCompare(b.date);
+      if (sortBy === "amount_desc") return b.amount - a.amount;
+      if (sortBy === "code_asc") return a.code.localeCompare(b.code);
+      return b.date.localeCompare(a.date);
+    });
 
   const selected = bookings.find((b) => b.id === selectedId) || null;
 
@@ -135,6 +149,45 @@ export function BookingManagement() {
                   {c === "All" ? "All Cities" : c}
                 </option>
               ))}
+            </select>
+            <select
+              className="sp-select"
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+              aria-label="Filter by service"
+            >
+              {serviceCategories.map((s) => (
+                <option key={s} value={s}>
+                  {s === "All" ? "All Services" : s}
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              className="sp-select"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              aria-label="Filter by shoot date"
+            />
+            {dateFilter && (
+              <button
+                type="button"
+                className="sp-button sp-button-sm sp-button-ghost"
+                onClick={() => setDateFilter("")}
+              >
+                Clear Date
+              </button>
+            )}
+            <select
+              className="sp-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Sort bookings"
+            >
+              <option value="date_desc">Sort: Newest Date</option>
+              <option value="date_asc">Sort: Earliest Date</option>
+              <option value="amount_desc">Sort: Highest Amount</option>
+              <option value="code_asc">Sort: Code A–Z</option>
             </select>
           </div>
           <button type="button" className="sp-button" onClick={() => setCreateOpen(true)}>
@@ -339,7 +392,7 @@ export function BookingManagement() {
                 <button
                   type="button"
                   className="sp-button sp-button-sm sp-button-danger"
-                  onClick={() => rejectBooking(selected.id, actionReason)}
+                  onClick={() => setConfirmAction({ type: "reject", booking: selected })}
                 >
                   Reject Booking
                 </button>
@@ -441,7 +494,7 @@ export function BookingManagement() {
                 <button
                   type="button"
                   className="sp-button sp-button-sm sp-button-danger"
-                  onClick={() => cancelBooking(selected.id, actionReason)}
+                  onClick={() => setConfirmAction({ type: "cancel", booking: selected })}
                 >
                   Cancel Booking
                 </button>
@@ -566,6 +619,52 @@ export function BookingManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        eyebrow="Confirm Dispatch Action"
+        title={confirmAction?.type === "reject" ? "Reject Booking Request?" : "Cancel Scheduled Booking?"}
+        width="sm"
+      >
+        {confirmAction && (
+          <div style={{ display: "grid", gap: 14 }}>
+            <p style={{ fontSize: 13.5 }}>
+              Confirm {confirmAction.type === "reject" ? "rejection" : "cancellation"} for booking{" "}
+              <strong>{confirmAction.booking.code}</strong> ({confirmAction.booking.customerName} —{" "}
+              {confirmAction.booking.venue}).
+            </p>
+            {actionReason.trim() && (
+              <p style={{ fontSize: 12.5, opacity: 0.78 }}>
+                Logged reason: <em>{actionReason.trim()}</em>
+              </p>
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <button
+                type="button"
+                className="sp-button sp-button-ghost sp-button-sm"
+                onClick={() => setConfirmAction(null)}
+              >
+                Keep Booking
+              </button>
+              <button
+                type="button"
+                className="sp-button sp-button-danger sp-button-sm"
+                onClick={() => {
+                  if (confirmAction.type === "reject") {
+                    rejectBooking(confirmAction.booking.id, actionReason);
+                  } else {
+                    cancelBooking(confirmAction.booking.id, actionReason);
+                  }
+                  setConfirmAction(null);
+                }}
+              >
+                Confirm {confirmAction.type === "reject" ? "Reject" : "Cancel"}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </>
   );

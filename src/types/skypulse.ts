@@ -1,16 +1,21 @@
 export type PortalRole = "launcher" | "admin" | "pilot";
 
 export type AdminModule =
+  | "login"
+  | "dashboard"
   | "overview"
   | "bookings"
   | "customers"
   | "pilots"
   | "services"
+  | "packages"
   | "payments"
+  | "reports"
   | "analytics"
   | "settings";
 
 export type PilotModule =
+  | "login"
   | "dashboard"
   | "jobs"
   | "job-details"
@@ -151,6 +156,19 @@ export interface Pilot {
   reviews: PilotReview[];
 }
 
+export interface ServiceItem {
+  id: string;
+  name: string;
+  category: "Drone Shoot" | "Full Day Rental" | "Drone Show" | "LED Advertising";
+  tagline: string;
+  description: string;
+  deliverables: string[];
+  equipment: string;
+  baseRateLabel: string;
+  active: boolean;
+  bookingsCount: number;
+}
+
 export interface ServicePackage {
   id: string;
   title: string;
@@ -198,4 +216,7 @@ export interface AdminProfile {
   notifyPilotUpdates: boolean;
   notifyPaymentAlerts: boolean;
   twoFactorEnabled: boolean;
+  compactTables: boolean;
+  defaultAdminModule: "dashboard" | "bookings" | "reports";
+  showDemoBanner: boolean;
 }

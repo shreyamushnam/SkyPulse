@@ -2,12 +2,23 @@ import { useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icons";
 import { StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
+import type { AdminProfile } from "../../types/skypulse";
 
-export function AdminSettings() {
-  const { adminProfile, updateAdminProfile, resetDemoData, notify } = useSkyPulse();
-  const [tab, setTab] = useState<"profile" | "company" | "notifications" | "security">("profile");
+export function AdminSettings({ onLogout }: { onLogout?: () => void }) {
+  const {
+    adminProfile,
+    demoAdminPassword,
+    updateAdminProfile,
+    rotateAdminPassword,
+    resetDemoData,
+    notify,
+  } = useSkyPulse();
+  const [tab, setTab] = useState<"profile" | "company" | "dashboard" | "notifications" | "security">(
+    "profile"
+  );
   const [form, setForm] = useState(adminProfile);
   const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
 
   function handleSave(e: FormEvent) {
     e.preventDefault();
@@ -20,8 +31,13 @@ export function AdminSettings() {
       notify("Password too short", "Use at least 6 characters.", "warning");
       return;
     }
+    if (newPass !== confirmPass) {
+      notify("Passwords do not match", "Re-enter the matching password.", "warning");
+      return;
+    }
+    rotateAdminPassword(newPass);
     setNewPass("");
-    notify("Security Updated", "Operator password rotated in demo session.");
+    setConfirmPass("");
   }
 
   return (
@@ -32,6 +48,7 @@ export function AdminSettings() {
             [
               ["profile", "Admin Profile"],
               ["company", "Company & GST"],
+              ["dashboard", "Dashboard Settings"],
               ["notifications", "Notifications"],
               ["security", "Security & Demo"],
             ] as const
@@ -46,10 +63,18 @@ export function AdminSettings() {
             </button>
           ))}
         </div>
-        <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={resetDemoData}>
-          <Icon name="refresh" size={14} />
-          Reset Demo Data
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="sp-button sp-button-sm sp-button-ghost" onClick={resetDemoData}>
+            <Icon name="refresh" size={14} />
+            Reset Demo Data
+          </button>
+          {onLogout && (
+            <button type="button" className="sp-button sp-button-sm sp-button-danger" onClick={onLogout}>
+              <Icon name="logout" size={14} />
+              Logout
+            </button>
+          )}
+        </div>
       </div>
 
       {tab === "profile" && (
@@ -157,7 +182,49 @@ export function AdminSettings() {
           </div>
           <div>
             <button type="submit" className="sp-button">
-              Save Company & Billing Settings
+              Save Company &amp; Billing Settings
+            </button>
+          </div>
+        </form>
+      )}
+
+      {tab === "dashboard" && (
+        <form className="sp-form" onSubmit={handleSave} style={{ maxWidth: 600 }}>
+          <label className="sp-field">
+            Default Landing Module After Login
+            <select
+              value={form.defaultAdminModule}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  defaultAdminModule: e.target.value as AdminProfile["defaultAdminModule"],
+                })
+              }
+            >
+              <option value="dashboard">Dashboard Overview</option>
+              <option value="bookings">Booking Management</option>
+              <option value="reports">Analytics &amp; Reports</option>
+            </select>
+          </label>
+          <label className="sp-check-row">
+            <input
+              type="checkbox"
+              checked={form.compactTables}
+              onChange={(e) => setForm({ ...form, compactTables: e.target.checked })}
+            />
+            Use compact row spacing in Booking, Customer &amp; Payment tables
+          </label>
+          <label className="sp-check-row">
+            <input
+              type="checkbox"
+              checked={form.showDemoBanner}
+              onChange={(e) => setForm({ ...form, showDemoBanner: e.target.checked })}
+            />
+            Display Demo Mode badges on simulated payment records
+          </label>
+          <div>
+            <button type="submit" className="sp-button">
+              Save Dashboard Settings
             </button>
           </div>
         </form>
@@ -187,7 +254,7 @@ export function AdminSettings() {
               checked={form.notifyPaymentAlerts}
               onChange={(e) => setForm({ ...form, notifyPaymentAlerts: e.target.checked })}
             />
-            Send invoice settlement & refund notifications
+            Send invoice settlement &amp; refund notifications
           </label>
           <div>
             <button type="submit" className="sp-button">
@@ -200,14 +267,26 @@ export function AdminSettings() {
       {tab === "security" && (
         <div className="sp-grid-2">
           <form className="sp-form" onSubmit={handlePasswordUpdate}>
-            <h4 style={{ fontSize: 16 }}>Rotate Operator Password</h4>
+            <h4 style={{ fontSize: 16 }}>Change Demo Password</h4>
+            <p style={{ fontSize: 12.5, opacity: 0.72 }}>
+              Current demo password: <strong>{demoAdminPassword}</strong>
+            </p>
             <label className="sp-field">
-              New Password
+              New Demo Password
               <input
                 type="password"
                 placeholder="Minimum 6 characters"
                 value={newPass}
                 onChange={(e) => setNewPass(e.target.value)}
+              />
+            </label>
+            <label className="sp-field">
+              Confirm New Password
+              <input
+                type="password"
+                placeholder="Re-enter password"
+                value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
               />
             </label>
             <label className="sp-check-row">
@@ -224,7 +303,7 @@ export function AdminSettings() {
             </label>
             <div>
               <button type="submit" className="sp-button sp-button-dark">
-                Update Password
+                Update Demo Password
               </button>
             </div>
           </form>
@@ -241,7 +320,7 @@ export function AdminSettings() {
             <div className="sp-list-row">
               <div className="sp-cell-stack">
                 <strong>Local Storage Persistence</strong>
-                <span>Changes sync live with Pilot Partner App</span>
+                <span>Admin updates persist locally in browser storage</span>
               </div>
               <button type="button" className="sp-button sp-button-sm sp-button-danger" onClick={resetDemoData}>
                 Reset All Data

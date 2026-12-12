@@ -1579,3 +1579,24 @@ h3 em {
     background: rgba(237, 238, 232, 0.08);
   }
 }
+
+/* Admin Dashboard Extensions */
+.sp-compact-tables .sp-table th,
+.sp-compact-tables .sp-table td {
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.sp-demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(180, 207, 228, 0.28);
+  border: 1px solid rgba(59, 78, 155, 0.22);
+  color: var(--sp-denim);
+  font-size: 13px;
+}

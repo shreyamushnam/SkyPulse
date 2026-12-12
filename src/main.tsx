@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import logoMark from "../assets/logo-mark.png";
-import "./styles/portals.css";
 import App from "./App";
 
 const favicon = document.createElement("link");

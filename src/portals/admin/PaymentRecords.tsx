@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Icon } from "../../components/ui/Icons";
 import { EmptyState, Modal, StatCard, StatusBadge } from "../../components/ui/SharedUI";
 import { useSkyPulse } from "../../context/SkyPulseContext";
@@ -6,11 +6,18 @@ import type { PaymentMethod, PaymentRecord, PaymentStatus } from "../../types/sk
 import { formatDateShort, formatINR } from "../../utils/format";
 
 export function PaymentRecords() {
-  const { payments, adminProfile, updatePaymentStatus } = useSkyPulse();
+  const { payments, bookings, adminProfile, updatePaymentStatus, createDemoPayment } = useSkyPulse();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | PaymentStatus>("All");
   const [methodFilter, setMethodFilter] = useState<"All" | PaymentMethod>("All");
+  const [sortBy, setSortBy] = useState<"recent" | "amount_desc" | "status_asc">("recent");
   const [invoiceModal, setInvoiceModal] = useState<PaymentRecord | null>(null);
+  const [recordOpen, setRecordOpen] = useState(false);
+
+  const [payBookingId, setPayBookingId] = useState(bookings[0]?.id || "");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("UPI");
+  const [payStatus, setPayStatus] = useState<PaymentStatus>("Paid");
+  const [payRef, setPayRef] = useState(`UTR-DEMO-${Math.floor(100000 + Math.random() * 899999)}`);
 
   const collected = payments
     .filter((p) => p.status !== "Refunded")
@@ -25,21 +32,53 @@ export function PaymentRecords() {
     .filter((p) => p.status === "Refunded")
     .reduce((sum, p) => sum + p.totalAmount, 0);
 
-  const filtered = payments.filter((p) => {
-    const matchesStatus = statusFilter === "All" || p.status === statusFilter;
-    const matchesMethod = methodFilter === "All" || p.method === methodFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      p.invoiceNumber.toLowerCase().includes(q) ||
-      p.bookingCode.toLowerCase().includes(q) ||
-      p.customerName.toLowerCase().includes(q) ||
-      p.referenceId.toLowerCase().includes(q);
-    return matchesStatus && matchesMethod && matchesSearch;
-  });
+  const filtered = payments
+    .filter((p) => {
+      const matchesStatus = statusFilter === "All" || p.status === statusFilter;
+      const matchesMethod = methodFilter === "All" || p.method === methodFilter;
+      const q = search.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        p.invoiceNumber.toLowerCase().includes(q) ||
+        p.bookingCode.toLowerCase().includes(q) ||
+        p.customerName.toLowerCase().includes(q) ||
+        p.referenceId.toLowerCase().includes(q);
+      return matchesStatus && matchesMethod && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (sortBy === "amount_desc") return b.totalAmount - a.totalAmount;
+      if (sortBy === "status_asc") return a.status.localeCompare(b.status);
+      return b.invoiceNumber.localeCompare(a.invoiceNumber);
+    });
+
+  function handleCreateDemoPayment(e: FormEvent) {
+    e.preventDefault();
+    if (!payBookingId) return;
+    createDemoPayment({
+      bookingId: payBookingId,
+      method: payMethod,
+      referenceId: payRef.trim() || `UTR-DEMO-${Date.now().toString().slice(-6)}`,
+      status: payStatus,
+    });
+    setRecordOpen(false);
+    setPayRef(`UTR-DEMO-${Math.floor(100000 + Math.random() * 899999)}`);
+  }
 
   return (
     <>
+      {adminProfile.showDemoBanner && (
+        <div className="sp-demo-banner">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Icon name="shield" size={16} />
+            <span>
+              <strong>Demo Data Ledger:</strong> All transaction references, UTRs, and GST invoices below
+              are simulated frontend demonstration records stored in LocalStorage.
+            </span>
+          </div>
+          <span className="sp-pill sp-pill-lime">DEMO RECORDS</span>
+        </div>
+      )}
+
       <div className="sp-stats-grid">
         <StatCard label="Collected Amount" value={formatINR(collected)} icon="wallet" accent="cerulean" />
         <StatCard label="Pending Receivable" value={formatINR(pendingBalance)} icon="clock" accent="powder" />
@@ -71,19 +110,41 @@ export function PaymentRecords() {
               <option value="Razorpay Link">Razorpay Link</option>
               <option value="Card">Card</option>
             </select>
+            <select
+              className="sp-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Sort payments"
+            >
+              <option value="recent">Sort: Latest Invoice</option>
+              <option value="amount_desc">Sort: Highest Amount</option>
+              <option value="status_asc">Sort: Status</option>
+            </select>
           </div>
-          <div className="sp-tabs">
-            {(["All", "Paid", "Partial", "Pending", "Refunded"] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`sp-tab ${statusFilter === st ? "active" : ""}`}
-                onClick={() => setStatusFilter(st)}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className="sp-button"
+            onClick={() => {
+              if (!payBookingId && bookings[0]) setPayBookingId(bookings[0].id);
+              setRecordOpen(true);
+            }}
+          >
+            <Icon name="plus" size={16} />
+            Record Demo Payment
+          </button>
+        </div>
+
+        <div className="sp-tabs">
+          {(["All", "Paid", "Partial", "Pending", "Refunded"] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              className={`sp-tab ${statusFilter === st ? "active" : ""}`}
+              onClick={() => setStatusFilter(st)}
+            >
+              {st} ({st === "All" ? payments.length : payments.filter((p) => p.status === st).length})
+            </button>
+          ))}
         </div>
 
         {filtered.length === 0 ? (
@@ -301,6 +362,56 @@ export function PaymentRecords() {
             </div>
           </div>
         )}
+      </Modal>
+      <Modal
+        open={recordOpen}
+        onClose={() => setRecordOpen(false)}
+        eyebrow="Demo Payment Ledger"
+        title="Record Simulated Payment"
+      >
+        <form className="sp-form" onSubmit={handleCreateDemoPayment}>
+          <label className="sp-field">
+            Booking Reference
+            <select value={payBookingId} onChange={(e) => setPayBookingId(e.target.value)} required>
+              {bookings.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.code} — {b.customerName} ({formatINR(b.amount)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="sp-form-grid-2">
+            <label className="sp-field">
+              Method
+              <select value={payMethod} onChange={(e) => setPayMethod(e.target.value as PaymentMethod)}>
+                <option value="UPI">UPI</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Razorpay Link">Razorpay Link</option>
+                <option value="Card">Card</option>
+              </select>
+            </label>
+            <label className="sp-field">
+              Status
+              <select value={payStatus} onChange={(e) => setPayStatus(e.target.value as PaymentStatus)}>
+                <option value="Paid">Paid</option>
+                <option value="Partial">Partial (50%)</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </label>
+          </div>
+          <label className="sp-field">
+            Demo Transaction Reference
+            <input value={payRef} onChange={(e) => setPayRef(e.target.value)} required />
+          </label>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <button type="button" className="sp-button sp-button-ghost" onClick={() => setRecordOpen(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="sp-button">
+              Add Demo Record
+            </button>
+          </div>
+        </form>
       </Modal>
     </>
   );
