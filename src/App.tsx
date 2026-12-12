@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BookingConfirmationPage } from "./components/booking/BookingConfirmationPage";
 import { BookingFlowPage } from "./components/booking/BookingFlowPage";
 import { DialogHost } from "./components/common/DialogHost";
+import { NetworkBanner } from "./components/common/NetworkBanner";
 import { BookingHistoryPage } from "./components/history/BookingHistoryPage";
 import { HomePage } from "./components/home/HomePage";
 import { Footer } from "./components/layout/Footer";
@@ -17,6 +18,7 @@ import { PilotPortal } from "./portals/pilot/PilotPortal";
 import customerCss from "./styles/app.css?inline";
 import portalCss from "./styles/portals.css?inline";
 import type { AdminModule, PilotModule } from "./types/skypulse";
+import { useCapacitorNativeShell } from "./utils/nativeBridge";
 
 const ADMIN_MODULES: AdminModule[] = [
   "login",
@@ -98,6 +100,7 @@ function CustomerAppShell() {
 }
 
 export default function App() {
+  useCapacitorNativeShell();
   const [portalRoute, setPortalRoute] = useState<PortalRouteState>(parsePortalRoute);
 
   useEffect(() => {
@@ -124,6 +127,7 @@ export default function App() {
     return (
       <>
         <style data-skypulse-theme="admin">{portalCss}</style>
+        <NetworkBanner />
         <SkyPulseProvider>
           <AdminPortal
             activeModule={portalRoute.adminModule}
@@ -145,6 +149,7 @@ export default function App() {
     return (
       <>
         <style data-skypulse-theme="pilot">{portalCss}</style>
+        <NetworkBanner />
         <SkyPulseProvider>
           <PilotPortal
             activeModule={portalRoute.pilotModule}
@@ -165,6 +170,7 @@ export default function App() {
   return (
     <>
       <style data-skypulse-theme="customer">{customerCss}</style>
+      <NetworkBanner />
       <CustomerProvider>
         <CustomerAppShell />
       </CustomerProvider>

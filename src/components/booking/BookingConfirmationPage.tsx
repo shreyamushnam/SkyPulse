@@ -5,6 +5,7 @@ import {
   formatEstimatedRange,
   formatINR,
 } from "../../utils/pricing";
+import { saveAndShareTextFile } from "../../utils/nativeBridge";
 import { Pill } from "../common/Brand";
 import { Icon } from "../common/Icon";
 
@@ -99,15 +100,12 @@ export function BookingConfirmationPage({
   }
 
   function handleDownloadReceipt() {
-    const blob = new Blob([summaryText], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${confirmedBookingId}-skypulse-confirmation.txt`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    void saveAndShareTextFile(
+      `${confirmedBookingId}-skypulse-confirmation.txt`,
+      summaryText,
+      "text/plain",
+      "SkyPulse Booking Confirmation"
+    );
   }
 
   const nextSteps = [

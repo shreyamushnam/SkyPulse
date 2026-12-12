@@ -1600,3 +1600,38 @@ h3 em {
   color: var(--sp-denim);
   font-size: 13px;
 }
+
+/* Android WebView & Mobile Ergonomics */
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sp-shell {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.sp-button,
+.sp-nav-item,
+.sp-tab,
+.sp-select {
+  touch-action: manipulation;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .sp-button,
+  .sp-nav-item,
+  .sp-tab,
+  .sp-pilot-bottom-nav button {
+    min-height: 44px;
+  }
+
+  .sp-pilot-bottom-nav {
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sp-main {
+    padding-bottom: max(76px, calc(68px + env(safe-area-inset-bottom, 0px)));
+  }
+}

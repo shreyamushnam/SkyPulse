@@ -27,17 +27,15 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 .sp-root {
-  container-type: inline-size;
-  container-name: skypulse;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--sp-eggshell);
   color: var(--sp-denim);
-  overflow-x: clip;
 }
 
 .sp-root button,
@@ -1275,7 +1273,7 @@ footer[id^="sp-"] {
   gap: 16px;
 }
 
-.sp-footer-heading {
+.sp-root .sp-footer-heading {
   font-family: var(--sp-heading);
   font-size: 11px;
   font-weight: 700;
@@ -1342,15 +1340,15 @@ footer[id^="sp-"] {
   margin-top: 4px;
 }
 
-.sp-footer-portal-btn {
+.sp-root .sp-footer-portal-btn {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(180, 207, 228, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(180, 207, 228, 0.3);
   color: var(--sp-eggshell);
   font-size: 12px;
   font-weight: 500;
@@ -2545,7 +2543,7 @@ footer[id^="sp-"] {
 }
 
 /* Responsive Breakpoints (1200+, 810, 390, 370) */
-@container skypulse (max-width: 1120px) {
+@media (max-width: 1120px) {
   .sp-section-grid,
   .sp-about,
   .sp-service-detail-card,
@@ -2569,7 +2567,7 @@ footer[id^="sp-"] {
   }
 }
 
-@container skypulse (max-width: 900px) {
+@media (max-width: 900px) {
   .sp-desktop-nav {
     display: none;
   }
@@ -2591,7 +2589,7 @@ footer[id^="sp-"] {
   }
 }
 
-@container skypulse (max-width: 700px) {
+@media (max-width: 700px) {
   .sp-profile-chip-name {
     display: none;
   }
@@ -2669,9 +2667,15 @@ footer[id^="sp-"] {
   .sp-dialog-panel {
     padding: 24px 18px;
   }
+
+  .sp-work-card,
+  .sp-work-card > img {
+    transform: none;
+    width: 100%;
+  }
 }
 
-@container skypulse (max-width: 520px) {
+@media (max-width: 520px) {
   .sp-footer-grid {
     grid-template-columns: 1fr;
     gap: 24px;
@@ -2682,7 +2686,7 @@ footer[id^="sp-"] {
   }
 }
 
-@container skypulse (max-width: 370px) {
+@media (max-width: 370px) {
   .sp-brand-word {
     width: 96px;
   }
@@ -2719,5 +2723,31 @@ footer[id^="sp-"] {
     background: #ffffff !important;
     color: #14223d !important;
     border: 2px solid #14223d !important;
+  }
+}
+
+/* Android WebView & Safe-Area Mobile Ergonomics */
+@supports (padding: max(0px)) {
+  .sp-header-bar {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .sp-footer {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+.sp-root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .sp-button,
+  .sp-btn-secondary,
+  .sp-header-nav button,
+  .sp-footer-list button,
+  .sp-footer-portal-btn,
+  .sp-nav-drawer button {
+    min-height: 44px;
   }
 }
